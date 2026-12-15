@@ -8,22 +8,15 @@
 <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png">
 <script>
 /* =====================================================================
-   ⚙️ 설정 — 깃허브에 올리기 전에 여기만 채우면 돼요
-   · Firebase 콘솔 → 프로젝트 설정(톱니) → 일반 → 내 앱(웹 앱)의 firebaseConfig 값을 붙여 넣어요.
-     '우리 가족 달력'(trip)과 같은 프로젝트를 써도 돼요. 기록은 DB_ROOT 아래에 따로 저장돼요.
-     Realtime Database를 쓰니까 databaseURL 줄이 꼭 있어야 해요.
-   · 비워 두면 Firebase 없이 이 기기(브라우저)에만 저장돼요.
+   ⚙️ 설정
+   · DATABASE_URL: '우리 가족 달력'(trip)과 같은 Firebase Realtime Database 주소예요.
+     단어장 기록은 그 안의 voca 칸에 따로 저장돼서 달력 기록과 섞이지 않아요.
+     (비워 두면 Firebase 없이 이 기기 브라우저에만 저장돼요.)
+   · 데이터베이스 규칙에서 voca/<가족 코드> 자리를 열어 줘야 저장돼요.
+     가족 코드는 이 파일에 적지 않아요. 가족 주소 끝의 #k=… 로만 기기에 전해져요.
    ===================================================================== */
-const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  databaseURL: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
-};
-const DB_ROOT = "voca";   // Realtime Database 안에서 이 앱 기록이 들어갈 자리
+const DATABASE_URL = "https://sohnpark-cde70-default-rtdb.firebaseio.com";
+const DB_ROOT = "voca";   // 데이터베이스 안에서 이 앱 기록이 들어갈 자리
 const PARENT_PIN = "";    // 부모용 보기의 '몬스터볼 선물'에 쓸 비밀번호 (비워 두면 묻지 않아요)
 </script>
 <style>
@@ -425,7 +418,8 @@ const STAGES = ['① 만나기', '② 문장', '③ 뜻', '④ 블록', '⑤ 쓰
    Firebase에 못 올린 것은 pend에 적어 두었다가, 다시 연결되면 이 기기 것을 올려요. */
 function blank() { return { skips: {}, stats: {}, logs: {}, sets: {}, got: {}, dex: {} }; }
 let D = blank(), FAM = '', pend = {}, fbRef = null, fbReady = false, fbOnline = false, fbStart = 0, cloud = 'wait', migDone = false;
-const FB_ON = typeof FIREBASE_CONFIG === 'object' && !!FIREBASE_CONFIG && !!FIREBASE_CONFIG.apiKey;
+const DBURL = typeof DATABASE_URL === 'string' ? DATABASE_URL.trim().replace(/\/+$/, '') : '';
+const FB_ON = /^https:\/\/\S+$/.test(DBURL);
 const FB_VER = '10.12.2';
 const ROOT = (typeof DB_ROOT === 'string' && DB_ROOT.trim()) || 'voca';
 function LK() { return 'vq_data_' + FAM; }
@@ -500,8 +494,8 @@ function refresh() {   // 공부·포켓몬 잡는 중에는 화면을 건드리
 }
 function cloudText() {
   const n = Object.keys(pend).length, more = n ? ` · 아직 못 올린 기록 ${n}개` : '';
-  if (!FB_ON) return '📱 이 기기에만 저장 중 (Firebase 설정 전)';
-  if (cloud === 'err') return '⚠️ Firebase에 저장이 안 돼요 — 데이터베이스 규칙(rules)을 확인해 주세요' + more;
+  if (!FB_ON) return '📱 이 기기에만 저장 중 (데이터베이스 주소 설정 전)';
+  if (cloud === 'err') return '⚠️ Firebase에 저장이 안 돼요 — 데이터베이스 규칙에 이 가족 코드가 열려 있는지 확인해 주세요' + more;
   if (cloud === 'fail') return '📴 Firebase를 못 불러왔어요 — 이 기기에 저장해 두고 다음에 올려요' + more;
   const off = !fbOnline && fbStart && Date.now() - fbStart > 4000;   // 막 켰을 때는 '연결 중'으로
   if (!fbReady && !off) return '☁️ 연결 중…' + more;
@@ -522,7 +516,7 @@ function connectFB() {
   loadScript(base + 'firebase-app-compat.js')
     .then(() => loadScript(base + 'firebase-database-compat.js'))
     .then(() => {
-      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      if (!firebase.apps.length) firebase.initializeApp({ databaseURL: DBURL });   // Realtime Database만 쓰니까 주소 하나면 돼요
       const db = firebase.database();
       db.ref('.info/connected').on('value', s => { fbOnline = !!s.val(); updCloud(); });
       fbRef = db.ref(ROOT + '/' + FAM);
@@ -584,30 +578,36 @@ function migrateOld() {
 }
 
 /* ===== 가족 코드: 같은 코드로 열면 두 패드와 부모님 폰이 같은 기록을 봐요 ===== */
-const CODE_RE = /^[A-Za-z0-9_-]{4,40}$/;
-function hashCode() { let h = ''; try { h = decodeURIComponent((location.hash || '').slice(1)).trim(); } catch (e) {} return CODE_RE.test(h) ? h : ''; }
+const CODE_RE = /^[A-Za-z0-9_-]{24,64}$/;   // '우리 가족 달력'과 같은 길이 (짐작할 수 없게)
+function parseCode(v) {   // '#k=코드', '#코드', 주소 전체, 코드만 — 어느 것이든 받아요
+  v = String(v || '').trim();
+  const i = v.indexOf('#'); if (i >= 0) v = v.slice(i + 1);
+  const m = /(?:^|[&?])k=([^&]+)/.exec(v); if (m) v = m[1];
+  try { v = decodeURIComponent(v).trim(); } catch (e) {}
+  return CODE_RE.test(v) ? v : '';
+}
+function hashCode() { return parseCode(location.hash); }
 function newCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
 function setCode(c) {
   FAM = c; save('vq_code', c);
-  if (hashCode() !== c) { try { history.replaceState(null, '', location.pathname + location.search + '#' + c); } catch (e) { location.hash = c; } }
+  if (hashCode() !== c) { try { history.replaceState(null, '', location.pathname + location.search + '#k=' + c); } catch (e) { location.hash = 'k=' + c; } }
 }
-function famLink() { return location.origin + location.pathname + '#' + FAM; }
+function famLink() { return location.origin + location.pathname + '#k=' + FAM; }
 function renderGate() {
   mode = 'gate'; show('gate');
   $('gate').innerHTML = `
-    <div class="hero"><div style="flex:1;text-align:center;"><div class="hero-t">🔒 가족 코드가 필요해요</div><div class="hero-s">같은 가족 코드로 열면 두 패드와 부모님 폰이 같은 기록을 봐요</div></div></div>
+    <div class="hero"><div style="flex:1;text-align:center;"><div class="hero-t">🔒 가족 주소로 열어 주세요</div><div class="hero-s">같은 가족 주소로 열면 두 패드와 부모님 폰이 같은 기록을 봐요</div></div></div>
     <div class="card">
-      <div class="guide">가족 코드가 들어 있는 주소로 열면 바로 시작돼요.<br>처음이면 아래 코드 그대로 시작하고,<br>두 번째 기기부터는 같은 코드를 넣어 주세요.</div>
-      <input id="famIn" class="ans" value="${newCode()}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" onkeyup="if(event.key==='Enter')enterCode()">
-      <div style="margin-top:10px;"><button class="btn" onclick="enterCode()">이 코드로 시작하기</button></div>
+      <div class="guide">끝에 <b>#k=…</b> 가 붙은 가족 주소로 열면 바로 시작돼요.<br>주소나 가족 코드를 받았으면 여기에 붙여 넣어도 돼요.</div>
+      <input id="famIn" class="ans" placeholder="가족 주소나 코드 붙여 넣기" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" onkeyup="if(event.key==='Enter')enterCode()">
+      <div style="margin-top:10px;"><button class="btn" onclick="enterCode()">열기</button></div>
       <div id="famFb" class="fb" style="color:#DC2626;"></div>
-      <div class="small">영어·숫자 4~40자. 다른 사람이 짐작하기 어렵게 섞어 주세요.</div>
     </div>`;
 }
 function enterCode() {
-  const v = ($('famIn').value || '').trim();
-  if (!CODE_RE.test(v)) { $('famFb').innerText = '영어·숫자(그리고 - _)로 4자 이상 넣어 주세요.'; return; }
-  setCode(v); startApp();
+  const c = parseCode($('famIn').value);
+  if (!c) { $('famFb').innerText = '가족 코드를 찾지 못했어요. 주소 끝 #k= 뒤의 글자까지 모두 붙여 주세요.'; return; }
+  setCode(c); startApp();
 }
 function startApp() {
   D = norm(load(LK(), null));
@@ -1353,7 +1353,7 @@ function giftBall() {
   renderParent();
 }
 function cloudBox() {
-  if (!FB_ON) return `☁️ 저장 위치<div class="small cloudtxt">${esc(cloudText())}</div><div class="small">파일 맨 위 설정에 Firebase 정보를 넣으면 두 패드와 부모님 폰이 같은 기록을 봐요.</div>`;
+  if (!FB_ON) return `☁️ 저장 위치<div class="small cloudtxt">${esc(cloudText())}</div><div class="small">파일 맨 위 DATABASE_URL에 데이터베이스 주소를 넣으면 두 패드와 부모님 폰이 같은 기록을 봐요.</div>`;
   return `☁️ 저장 위치 · 가족 코드 <b>${esc(FAM)}</b><div class="small cloudtxt">${esc(cloudText())}</div>
     <div style="margin-top:6px;"><button class="mini" onclick="copyLink()">🔗 다른 패드·폰에서 열 주소 복사</button></div>
     <div class="small" id="cpMsg">${esc(famLink())}</div>`;
