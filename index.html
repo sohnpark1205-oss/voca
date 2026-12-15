@@ -50,7 +50,7 @@ const PARENT_PIN = "";    // 부모용 보기의 '몬스터볼 선물'에 쓸 �
   .mons img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
   .mons .empty { font-size: 1rem; color: #9CA3AF; font-weight: 700; padding: 8px 2px; }
   .ballbar { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: #FEF2F2; border: 2px solid #FCA5A5; box-shadow: 0 4px 0 #FCA5A5; border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; cursor: pointer; color: #991B1B; font-weight: 800; font-size: 0.95rem; line-height: 1.4; }
-  .ballbar img { width: 44px; height: 44px; image-rendering: pixelated; flex-shrink: 0; animation: bob 1.6s ease-in-out infinite; }
+  .ballbar img { width: 44px; height: 44px; image-rendering: pixelated; flex-shrink: 0; }
   .ballbar b { display: block; color: #DC2626; font-size: 1.05rem; }
   .btn.red, .spd.red { background: #EF4444; color: #fff; }
   .rgs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; }
@@ -61,10 +61,13 @@ const PARENT_PIN = "";    // 부모용 보기의 '몬스터볼 선물'에 쓸 �
   .ballzone { padding: 10px 0 4px; }
   .ball { width: 104px; height: 104px; image-rendering: pixelated; }
   .ball.big { width: 96px; height: 96px; }
-  .ball.bob { animation: bob 1.6s ease-in-out infinite; }
-  .ball.shake { animation: shake 0.62s ease-in-out 3; transform-origin: 50% 85%; }
-  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  @keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-24deg); } 75% { transform: rotate(24deg); } }
+  .prize { margin: 4px 0 2px; }
+  .dots { display: flex; justify-content: center; gap: 9px; margin: 6px 0 4px; }
+  .dots span { width: 12px; height: 12px; border-radius: 50%; background: #EF4444; opacity: 0.25; animation: blink 0.9s ease-in-out infinite; }
+  .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes blink { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
+  .donetag { display: inline-block; background: #FEF3C7; color: #92400E; border: 2px solid #FCD34D; font-weight: 900; border-radius: 999px; padding: 6px 14px; margin: 6px 0 2px; animation: pop 0.6s ease; }
   .catchmsg { font-size: 1.35rem; font-weight: 900; color: #B91C1C; }
   .mon { margin: 2px auto 0; border-radius: 50%; width: 230px; max-width: 100%; }
   .mon.shiny { background: radial-gradient(circle, #FEF3C7 0%, rgba(254,243,199,0) 70%); }
@@ -848,7 +851,7 @@ function renderHome() {
     </div>
     <div class="row2"><button class="hb" style="border-color:#E5E7EB;color:#6B7280;" onclick="openParent()">👨‍👩‍👧 부모용 보기</button></div>
     <div class="zoo">
-      <div class="zt">🔴 내 포켓몬 ${total}마리 — 오늘의 5단어를 끝내면 몬스터볼이 와요</div>
+      <div class="zt">🔴 내 포켓몬 ${total}마리 — ⑤ 쓰기에서 한 번에 맞힌 단어마다 몬스터볼이 와요</div>
       <div class="mons" onclick="openDex()">${total ? recentMons(18) : '<span class="empty">🥚 아직 없어요</span>'}</div>
       <div class="row2" style="margin:8px 0 0;"><button class="hb" onclick="openDex()">📘 포켓몬 도감${total ? ` (${total})` : ''}</button></div>
     </div>
@@ -865,7 +868,7 @@ function startStars() {
 }
 function startSession(words, title, key) {
   if (timer) clearTimeout(timer);
-  S = { words: words.slice(), title, key, stage: 1, q: [], sn: 0, n0: words.length, first: 0, redo: [], lock: false, t0: Date.now(), act: 0, last: 0 };
+  S = { words: words.slice(), title, key, stage: 1, q: [], sn: 0, n0: words.length, first: 0, gain: 0, redo: [], lock: false, t0: Date.now(), act: 0, last: 0 };
   buildStage();
   mode = 'play'; show('play'); $('stg').style.display = 'flex'; setSpd();
   prefetchAud(words);
@@ -1046,7 +1049,7 @@ function renderType() {
   } else {
     setContent(`
       <div class="card">
-        <div class="guide">🙈 설명을 보고 단어를 떠올려서 써요</div>
+        <div class="guide">🙈 설명을 보고 단어를 떠올려서 써요 · 한 번에 맞히면 🔴 +1</div>
         ${defBox(it)}
         ${koBox(it)}
         ${INP}
@@ -1074,9 +1077,10 @@ function chkType() {
   if (v === w) {
     if (cur.fix) return afterFix(cur);
     S.lock = true;
-    fb.style.color = '#059669'; fb.innerText = cur.missed ? '👍 이번엔 맞았어요!' : '🏆 완벽해요!';
+    let got = 0;
+    if (!cur.missed) { S.first++; got = reward(S.key || 'star', S.first); S.gain += got; }   // 한 번에 맞힌 단어마다 몬스터볼 1개
+    fb.style.color = '#059669'; fb.innerText = cur.missed ? '👍 이번엔 맞았어요!' : (got ? '🏆 완벽해요! 🔴 몬스터볼 +1' : '🏆 완벽해요!');
     markOk(w);
-    if (!cur.missed) S.first++;
     spkWord(w);
     S.q.shift();
     timer = setTimeout(() => { S.lock = false; renderPlay(); }, 1000);
@@ -1108,17 +1112,18 @@ function renderDone() {
     const ps = ['logs/' + dk];
     if (S.key) { D.sets[S.key] = dk; ps.push('sets/' + S.key); }
     sync.apply(null, ps);
-    S.prize = reward(S.key || 'star');
+    S.prize = S.gain + reward(S.key || 'star', Math.max(1, S.first));   // 다 틀려도 끝까지 하면 1개
   }
   $('stg').innerHTML = STAGES.map(t => `<span class="ok">${t}</span>`).join('');
   setBar(1);
   const left = ballsLeft();
   setContent(`
     <div class="card">
-      <div class="egg">${S.prize ? `<img class="ball big" src="${BALL_IMG}" alt="몬스터볼">` : '⭐'}</div>
-      <div style="font-weight:900;font-size:1.15rem;margin:6px 0;">오늘의 단어 끝!${S.prize ? ' 몬스터볼을 받았어요' : ''}</div>
+      ${S.prize ? `<div class="prize"><img class="ball big" src="${BALL_IMG}" alt="몬스터볼"></div>` : '<div class="egg">⭐</div>'}
+      <div style="font-weight:900;font-size:1.15rem;margin:6px 0;">오늘의 단어 끝!${S.prize ? ` 몬스터볼 ${S.prize}개를 받았어요` : ''}</div>
       <div style="font-weight:800;color:#6B7280;">안 보고 한 번에 쓴 단어</div>
       <div class="big">${S.first} / ${S.n0}</div>
+      <div class="small" style="margin:-4px 0 10px;">${S.prize ? '🔴 한 번에 맞힌 단어마다 1개 · 다 틀려도 끝까지 하면 1개' : '오늘 이 묶음 몬스터볼은 벌써 받았어요. 더 많이 맞히면 그만큼 더 받아요!'}</div>
       <div class="sum">⭐ 다음에 다시 만날 단어 (${S.redo.length})<br>${S.redo.length ? chips(S.redo) : '없어요! 완벽해요 👍'}</div>
       <div class="mark">
         ${left ? `<button class="btn red" onclick="openCatch()">🔴 몬스터볼 던지러 가기 (${left}개)</button>` : ''}
@@ -1271,7 +1276,7 @@ function renderStory() {
       const first = ST.order.length - Object.keys(ST.miss).length, left = ballsLeft();
       body = `<div class="story">${txt}</div>
         <div class="card">
-          <div class="egg">${ST.prize ? `<img class="ball big" src="${BALL_IMG}" alt="몬스터볼">` : '🎉'}</div>
+          ${ST.prize ? `<div class="prize"><img class="ball big" src="${BALL_IMG}" alt="몬스터볼"></div>` : '<div class="egg">🎉</div>'}
           <div style="font-weight:900;font-size:1.1rem;">이야기 완성!${ST.prize ? ' 몬스터볼을 받았어요' : ''}</div>
           <div class="big">${first} / ${ST.order.length}</div>
           <div class="mark">
@@ -1383,11 +1388,12 @@ const spBusy = {};
 
 function ballsGot() { let n = 0; Object.keys(D.got).forEach(k => { n += Math.max(0, +D.got[k] || 0); }); return n; }
 function ballsLeft() { return Math.max(0, ballsGot() - Object.keys(D.dex).length); }
-function reward(gk) {   // 끝낸 것마다 하루 한 번 몬스터볼 1개
-  const k = safeKey(gk + '_' + todayKey());
-  if (D.got[k]) return false;
-  D.got[k] = 1; sync('got/' + k);
-  return true;
+function reward(gk, n) {   // 묶음마다 하루에 n개까지 — 같은 날 다시 하면 더 잘한 만큼만 더 줘요
+  n = Math.max(1, +n || 1);
+  const k = safeKey(gk + '_' + todayKey()), prev = Math.max(0, +D.got[k] || 0);
+  if (n <= prev) return 0;
+  D.got[k] = n; sync('got/' + k);
+  return n - prev;
 }
 function curReg() { const r = +load('vq_reg', 0); return r >= 0 && r < REGIONS.length ? r : 0; }
 function setReg(i) { save('vq_reg', i); if (mode === 'catch' && C && C.phase === 'ready') renderCatch(); }
@@ -1466,7 +1472,7 @@ function regChips(sel, fn) {
 function monCard(id, big) {
   const e = D.dex['p' + id] || {}, tag = e.L === 2 ? '🌟 환상의 포켓몬!' : (e.L === 1 ? '🌟 전설의 포켓몬!' : '');
   return `
-    <div class="mon ${e.s ? 'shiny' : ''}">${monImg(id, e.s, true, big ? 'art pop' : 'art')}</div>
+    <div class="mon ${e.s ? 'shiny' : ''}">${monImg(id, e.s, true, 'art')}</div>
     ${e.s ? '<div class="shinytag">✨ 색이 다른 포켓몬! ✨</div>' : ''}${tag ? `<div class="legtag">${tag}</div>` : ''}
     <div class="mname">${esc(monName(id))}</div>
     <div class="mno">${no3(id)}${e.g ? ' · ' + esc(e.g) : ''} · ${REGIONS[regOf(id)].n} 지방</div>
@@ -1485,7 +1491,8 @@ function renderCatch() {
   const left = ballsLeft();
   let body;
   if (C.phase === 'show') {
-    body = `<div class="catchmsg">잡았다!</div>${monCard(C.id, true)}
+    const rr = REGIONS[regOf(C.id)], fin = regCount(rr) >= regAll(rr);
+    body = `<div class="catchmsg">잡았다!</div>${fin ? `<div class="donetag">👑 ${rr.n} 도감 완성! ${regAll(rr)}마리를 다 모았어요 🎉</div>` : ''}${monCard(C.id, true)}
       <div class="mark">
         ${left ? `<button class="btn red" onclick="againBall()">🔴 한 번 더 던지기 (${left}개 남음)</button>` : ''}
         <button class="btn lt" onclick="openDex(${regOf(C.id)})">📘 도감 보기</button>
@@ -1495,13 +1502,14 @@ function renderCatch() {
     const r = REGIONS[curReg()], full = regCount(r) >= regAll(r), shake = C.phase === 'shake';
     let act = '';
     if (!shake) {
-      if (!left) act = '<div class="sum" style="text-align:center;">오늘의 5단어나 이야기를 끝내면 몬스터볼을 받아요 🎒</div>';
+      if (!left) act = '<div class="sum" style="text-align:center;">오늘의 5단어 ⑤ 쓰기에서 한 번에 맞히면 몬스터볼을 받아요 🎒</div>';
       else if (full) act = `<div class="sum" style="text-align:center;">👑 ${r.n} 포켓몬을 다 모았어요! 다른 지방을 골라 봐요.</div>`;
       else act = '<button class="btn red" onclick="throwBall()">🔴 몬스터볼 던지기!</button>';
     }
     body = `
-      <div class="ballzone"><img class="ball ${shake ? 'shake' : 'bob'}" src="${BALL_IMG}" alt="몬스터볼"></div>
-      <div class="guide">${shake ? '흔들흔들… 잡힐까?' : (left ? `${r.n} 지방으로 던져 볼까요?` : '몬스터볼이 없어요')}</div>
+      <div class="ballzone"><img class="ball" src="${BALL_IMG}" alt="몬스터볼"></div>
+      ${shake ? '<div class="dots"><span></span><span></span><span></span></div>' : ''}
+      <div class="guide">${shake ? '두근두근… 잡힐까?' : (left ? `${r.n} 지방으로 던져 볼까요?` : '몬스터볼이 없어요')}</div>
       ${act}`;
   }
   $('catchV').innerHTML = `
