@@ -90,8 +90,12 @@ const PARENT_PIN = "";    // 부모용 보기의 '몬스터볼 선물'에 쓸 �
   .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; z-index: 999; padding: 15px; }
   .m-box { background: #fff; max-width: 380px; width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 20px; padding: 18px; text-align: center; }
   .cloud { font-size: 0.75rem; color: #9CA3AF; text-align: center; margin-top: 10px; font-weight: 600; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+  .foot .cloud { margin-top: 0; text-align: left; flex: 1; line-height: 1.4; }
+  .pbtn { flex-shrink: 0; background: transparent; border: 1px solid #E5E7EB; color: #9CA3AF; border-radius: 999px; padding: 5px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
   .mini { background: #fff; border: 2px solid #C7D2FE; color: #3730A3; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: 0.8rem; cursor: pointer; }
   .mini.off { border-color: #E5E7EB; color: #6B7280; }
+  .mini.danger { border-color: #FCA5A5; color: #B91C1C; }
   .small { font-size: 0.78rem; color: #6B7280; font-weight: 600; margin-top: 4px; line-height: 1.5; word-break: break-all; }
   .srow { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #F3F4F6; font-size: 0.88rem; }
   .srow .sd { width: 72px; font-weight: 800; }
@@ -468,27 +472,37 @@ function push(paths) {
   }).catch(() => { cloud = 'err'; updCloud(); });
 }
 function onRemote(snap) {
-  const raw = snap.val(), mine = Object.keys(pend);
+  // Firebase 기록을 따라가요. 아직 못 올린 이 기기 기록만 이 기기 것이 이겨요.
+  // (그래서 Firebase에서 지우면 다른 기기의 옛 기록도 다시 올라오지 않고 같이 비워져요)
+  const R = norm(snap.val()), mine = Object.keys(pend);
+  mine.forEach(p => setP(R, p, clean(getP(D, p))));
+  D = R; saveLocal();
   if (!fbReady) {
     fbReady = true; cloud = 'ok';
-    if (raw == null) {   // 처음 쓰는 가족 코드: 이 기기 기록을 통째로 올려요
-      const all = Object.keys(blank());
-      pend = {}; all.forEach(k => { pend[k] = 1; }); savePend();
-      push(all);
-    } else {
-      const R = norm(raw);
-      mine.forEach(p => setP(R, p, clean(getP(D, p))));   // 아직 못 올린 이 기기 기록이 이겨요
-      D = R;
-      if (mine.length) { mine.forEach(p => { pend[p] = 1; }); savePend(); push(mine); }
-    }
-    saveLocal();
+    if (mine.length) { mine.forEach(p => { pend[p] = 1; }); savePend(); push(mine); }
     migrateOld();
-  } else {   // 다른 패드·폰에서 바뀐 기록
-    const R = norm(raw);
-    mine.forEach(p => setP(R, p, clean(getP(D, p))));
-    D = R; saveLocal();
   }
   updCloud(); refresh();
+}
+function resetAll() {   // 부모용 보기 → 관리 → 기록 모두 지우기
+  if (typeof PARENT_PIN === 'string' && PARENT_PIN) {
+    const p = prompt('부모님 비밀번호를 넣어 주세요');
+    if (p == null) return;
+    if (p.trim() !== PARENT_PIN) { alert('비밀번호가 달라요.'); return; }
+  }
+  const v = prompt('단어 기록, 몬스터볼, 포켓몬, 휴강 처리가 모두 지워지고 처음부터 시작해요.\n지우려면 "지우기"라고 써 주세요.');
+  if (v == null) return;
+  if (v.trim() !== '지우기') { alert('"지우기"라고 써야 지워져요. 아무것도 안 지웠어요.'); return; }
+  const all = Object.keys(blank());
+  D = blank(); pend = {}; tOff = 0;
+  save('vq_mignote', 0);
+  saveLocal();
+  if (FB_ON) {   // 인터넷이 끊겨 있어도, 다음에 연결될 때 지운 상태를 올려요
+    all.forEach(k => { pend[k] = 1; }); savePend();
+    if (fbRef && fbReady) push(all);
+  }
+  alert('모두 지웠어요. 다른 패드도 다음에 열면 빈 상태로 시작해요.');
+  goHome();
 }
 function refresh() {   // 공부·포켓몬 잡는 중에는 화면을 건드리지 않아요
   if (mode === 'home') renderHome();
@@ -529,7 +543,7 @@ function connectFB() {
 }
 
 /* ===== 예전 기록 옮기기 =====
-   ① Firebase 설정 전에 이 기기에만 쌓인 기록  ② 같은 주소에서 쓰던 예전 단어장 기록(동물 친구 수만큼 몬스터볼) */
+   같은 주소에서 쓰던 예전 단어장 기록(동물 친구 수만큼 몬스터볼). Firebase 없이 시험해 본 기록은 옮기지 않아요. */
 function mergeIn(o) {   // 지금 기록에 없는 것만 더해요
   const paths = [];
   Object.keys(blank()).forEach(sec => Object.keys(o[sec] || {}).forEach(k => {
@@ -567,11 +581,6 @@ function oldData() {
 function migrateOld() {
   if (migDone) return;
   migDone = true;
-  if (FB_ON && !load('vq_local_merged', 0)) {
-    const loc = load('vq_data_local', null);
-    if (isObj(loc)) mergeIn(norm(loc));
-    save('vq_local_merged', 1);
-  }
   if (!load('vq_old_merged', 0)) {
     const o = oldData();
     if (o) { mergeIn(o.data); if (o.zoo) save('vq_mignote', o.zoo); }
@@ -849,13 +858,12 @@ function renderHome() {
       <button class="hb" onclick="openStory()">📖 이번 주 이야기</button>
       <button class="hb" onclick="startPaper()">📝 종이 시험</button>
     </div>
-    <div class="row2"><button class="hb" style="border-color:#E5E7EB;color:#6B7280;" onclick="openParent()">👨‍👩‍👧 부모용 보기</button></div>
     <div class="zoo">
       <div class="zt">🔴 내 포켓몬 ${total}마리 — ⑤ 쓰기에서 한 번에 맞힌 단어마다 몬스터볼이 와요</div>
       <div class="mons" onclick="openDex()">${total ? recentMons(18) : '<span class="empty">🥚 아직 없어요</span>'}</div>
       <div class="row2" style="margin:8px 0 0;"><button class="hb" onclick="openDex()">📘 포켓몬 도감${total ? ` (${total})` : ''}</button></div>
     </div>
-    <div class="cloud cloudtxt">${cloudText()}</div>`;
+    <div class="foot"><span class="cloud cloudtxt">${cloudText()}</span><button class="pbtn" onclick="openParent()">👨‍👩‍👧 부모용</button></div>`;
 }
 
 /* ===== 오늘의 5단어: 만나기 → 문장 퀴즈 → 뜻 퀴즈 → 블록 → 쓰기 ===== */
@@ -1302,7 +1310,7 @@ function wState(it) {
   if (x.s === 1) return { o: 3, t: '🙂 한 번 맞음' };
   return { o: 2, t: '👀 만나봄' };
 }
-let schedOpen = false;
+let schedOpen = false, adminOpen = false;
 function openParent() { if (timer) clearTimeout(timer); stopSnd(); mode = 'parent'; show('parent'); renderParent(); }
 function renderParent() {
   const sc = curTest(); if (!sc) return;
@@ -1328,7 +1336,11 @@ function renderParent() {
       <div class="small">학원 시험을 잘 봤을 때처럼, 부모님이 따로 몬스터볼을 줄 수 있어요.${gifts.length ? `<br>최근 선물: ${gifts.join(' · ')}` : ''}</div>
     </div>
     <details class="sum" ${schedOpen ? 'open' : ''} ontoggle="schedOpen=this.open"><summary>📅 시험 일정 · 휴강 처리</summary>${schedRows()}</details>
-    <div class="sum">${cloudBox()}</div>`;
+    <div class="sum">${cloudBox()}</div>
+    <details class="sum" ${adminOpen ? 'open' : ''} ontoggle="adminOpen=this.open"><summary>⚙️ 관리</summary>
+      <div class="small">시험해 보느라 쌓인 기록을 지우고 처음부터 시작할 때 써요. 같은 가족 주소를 쓰는 모든 기기에서 같이 지워져요.</div>
+      <div style="margin-top:8px;"><button class="mini danger" onclick="resetAll()">🗑️ 기록 모두 지우기</button></div>
+    </details>`;
 }
 function schedRows() {
   const map = getSched(), cur = curTest(), t = today0();
