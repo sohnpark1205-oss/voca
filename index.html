@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>몬스터볼 영단어 퀘스트</title>
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png">
+<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png">
+<script>
+/* =====================================================================
+   ⚙️ 설정 — 깃허브에 올리기 전에 여기만 채우면 돼요
+   · Firebase 콘솔 → 프로젝트 설정(톱니) → 일반 → 내 앱(웹 앱)의 firebaseConfig 값을 붙여 넣어요.
+     '우리 가족 달력'(trip)과 같은 프로젝트를 써도 돼요. 기록은 DB_ROOT 아래에 따로 저장돼요.
+     Realtime Database를 쓰니까 databaseURL 줄이 꼭 있어야 해요.
+   · 비워 두면 Firebase 없이 이 기기(브라우저)에만 저장돼요.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+const DB_ROOT = "voca";   // Realtime Database 안에서 이 앱 기록이 들어갈 자리
+const PARENT_PIN = "";    // 부모용 보기의 '몬스터볼 선물'에 쓸 비밀번호 (비워 두면 묻지 않아요)
+</script>
+<style>
+  :root { --p: #4F46E5; --s: #10B981; --a: #F59E0B; --pk: #DB2777; --bg: #F3F4F6; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Pretendard', -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; color: #1F2937; }
+  button { font-family: inherit; }
+  .box { max-width: 580px; width: 100%; background: #fff; border-radius: 22px; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+  .hero { background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .hero-t { font-size: 1.05rem; font-weight: 900; }
+  .hero-s { font-size: 0.82rem; opacity: 0.95; margin-top: 3px; }
+  .hnav { background: rgba(255,255,255,0.2); color: #fff; border: none; border-radius: 10px; width: 36px; height: 36px; font-size: 1rem; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+  .sec { font-weight: 900; font-size: 1rem; margin: 4px 2px 8px; }
+  .sets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .set { text-align: left; background: #fff; border: 2px solid #E5E7EB; border-radius: 16px; padding: 12px; cursor: pointer; color: #1F2937; }
+  .set b { font-size: 1.05rem; }
+  .set .tag { display: inline-block; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #DBEAFE; color: #1E40AF; margin-left: 4px; vertical-align: 2px; }
+  .set .tag.rv { background: #E5E7EB; color: #374151; }
+  .set .pv { font-size: 0.78rem; color: #6B7280; margin: 6px 0; line-height: 1.4; font-weight: 600; }
+  .set .stt { font-size: 0.8rem; font-weight: 800; color: #9CA3AF; }
+  .set.rec { border-color: var(--a); background: #FFFBEB; box-shadow: 0 4px 0 #FCD34D; }
+  .set.rec .stt { color: #B45309; }
+  .set.done { background: #ECFDF5; border-color: #6EE7B7; }
+  .set.done .stt { color: #047857; }
+  .row2 { display: flex; gap: 8px; margin-bottom: 8px; }
+  .hb { flex: 1; background: #fff; border: 2px solid #C7D2FE; color: #3730A3; padding: 12px 6px; border-radius: 14px; font-weight: 800; font-size: 0.9rem; cursor: pointer; }
+  .hb.star { border-color: #FCD34D; background: #FFFBEB; color: #92400E; }
+  .zoo { background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 14px; padding: 10px 12px; margin-top: 4px; }
+  .zoo .zt { font-size: 0.85rem; font-weight: 800; color: #4B5563; margin-bottom: 4px; }
+  .mons { display: flex; flex-wrap: wrap; gap: 0; min-height: 56px; align-items: center; cursor: pointer; }
+  .mons img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
+  .mons .empty { font-size: 1rem; color: #9CA3AF; font-weight: 700; padding: 8px 2px; }
+  .ballbar { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: #FEF2F2; border: 2px solid #FCA5A5; box-shadow: 0 4px 0 #FCA5A5; border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; cursor: pointer; color: #991B1B; font-weight: 800; font-size: 0.95rem; line-height: 1.4; }
+  .ballbar img { width: 44px; height: 44px; image-rendering: pixelated; flex-shrink: 0; animation: bob 1.6s ease-in-out infinite; }
+  .ballbar b { display: block; color: #DC2626; font-size: 1.05rem; }
+  .btn.red, .spd.red { background: #EF4444; color: #fff; }
+  .rgs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .rg { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.25; border: 2px solid #E5E7EB; background: #fff; color: #374151; border-radius: 12px; padding: 6px 11px; font-weight: 900; font-size: 0.88rem; cursor: pointer; }
+  .rg small { font-size: 0.68rem; color: #9CA3AF; font-weight: 700; }
+  .rg.on { border-color: #EF4444; background: #FEF2F2; color: #B91C1C; }
+  .rg.full small { color: #059669; }
+  .ballzone { padding: 10px 0 4px; }
+  .ball { width: 104px; height: 104px; image-rendering: pixelated; }
+  .ball.big { width: 96px; height: 96px; }
+  .ball.bob { animation: bob 1.6s ease-in-out infinite; }
+  .ball.shake { animation: shake 0.62s ease-in-out 3; transform-origin: 50% 85%; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-24deg); } 75% { transform: rotate(24deg); } }
+  .catchmsg { font-size: 1.35rem; font-weight: 900; color: #B91C1C; }
+  .mon { margin: 2px auto 0; border-radius: 50%; width: 230px; max-width: 100%; }
+  .mon.shiny { background: radial-gradient(circle, #FEF3C7 0%, rgba(254,243,199,0) 70%); }
+  .mon img.art { width: 220px; height: 220px; max-width: 100%; object-fit: contain; }
+  .pop { animation: pop 0.6s ease; }
+  .shinytag, .legtag { display: inline-block; font-weight: 900; border-radius: 999px; padding: 4px 12px; margin: 4px 2px; font-size: 0.9rem; }
+  .shinytag { background: #FEF3C7; color: #B45309; }
+  .legtag { background: #EDE9FE; color: #6D28D9; }
+  .mname { font-size: 1.8rem; font-weight: 900; margin-top: 4px; color: #111827; }
+  .mno { color: #6B7280; font-weight: 700; font-size: 0.88rem; margin-bottom: 8px; }
+  .eng { background: #EEF2FF; color: #3730A3; border: none; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 0.95rem; cursor: pointer; margin-bottom: 4px; }
+  .dexhead { font-size: 0.95rem; margin: 2px 2px 10px; }
+  .dexhead .p-wrap { margin: 6px 0 0; }
+  .dexgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+  .dx { background: #F9FAFB; border: 2px solid #E5E7EB; border-radius: 14px; padding: 4px 2px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; color: #111827; }
+  .dx img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+  .dx span { font-weight: 800; font-size: 0.85rem; word-break: keep-all; }
+  .dx small { font-size: 0.68rem; color: #9CA3AF; font-weight: 700; }
+  .dx.sh { border-color: #FCD34D; background: #FFFBEB; }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; z-index: 999; padding: 15px; }
+  .m-box { background: #fff; max-width: 380px; width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 20px; padding: 18px; text-align: center; }
+  .cloud { font-size: 0.75rem; color: #9CA3AF; text-align: center; margin-top: 10px; font-weight: 600; }
+  .mini { background: #fff; border: 2px solid #C7D2FE; color: #3730A3; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: 0.8rem; cursor: pointer; }
+  .mini.off { border-color: #E5E7EB; color: #6B7280; }
+  .small { font-size: 0.78rem; color: #6B7280; font-weight: 600; margin-top: 4px; line-height: 1.5; word-break: break-all; }
+  .srow { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #F3F4F6; font-size: 0.88rem; }
+  .srow .sd { width: 72px; font-weight: 800; }
+  .srow .sv { flex: 1; }
+  .srow.past { opacity: 0.45; }
+  .srow.now { background: #FFFBEB; border-radius: 8px; }
+  details.sum summary { cursor: pointer; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .back { background: #E5E7EB; border: none; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 0.85rem; cursor: pointer; color: #374151; }
+  .ttl { font-weight: 900; font-size: 0.95rem; flex: 1; }
+  .spd { background: #E0E7FF; color: #4338CA; border: none; border-radius: 8px; padding: 6px 8px; font-size: 0.75rem; font-weight: 800; cursor: pointer; }
+  .stg { display: flex; gap: 4px; margin-bottom: 8px; }
+  .stg span { flex: 1; text-align: center; font-size: 0.7rem; font-weight: 800; padding: 6px 2px; border-radius: 999px; background: #E5E7EB; color: #6B7280; }
+  .stg span.on { background: var(--p); color: #fff; }
+  .stg span.ok { background: #D1FAE5; color: #065F46; }
+  .p-wrap { width: 100%; background: #E5E7EB; height: 8px; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .p-bar { height: 100%; background: var(--s); transition: width 0.3s; }
+  .card { background: #F9FAFB; border: 2px solid #E5E7EB; border-radius: 18px; padding: 16px; text-align: center; margin-bottom: 8px; }
+  .guide { font-size: 0.9rem; font-weight: 800; color: #4B5563; margin-bottom: 10px; }
+  .w-title { font-size: 2.5rem; font-weight: 900; margin: 2px 0; cursor: pointer; word-break: break-all; }
+  .ck0 { color: #4F46E5; } .ck1 { color: #DB2777; }
+  .trk { background: #FEF08A; border-radius: 4px; box-shadow: inset 0 -4px 0 #F59E0B; }
+  .phon { color: #6B7280; font-size: 0.88rem; margin-bottom: 10px; font-weight: 600; }
+  .s-grp { display: flex; gap: 6px; margin-bottom: 12px; }
+  .b-snd { flex: 1; background: var(--a); color: #fff; border: none; border-radius: 50px; padding: 11px; font-size: 0.92rem; font-weight: 800; cursor: pointer; }
+  .b-snd.sub { background: #6366F1; }
+  .l-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; padding: 12px 14px; border-radius: 14px; border: 2px dashed #94A3B8; margin-bottom: 10px; text-align: left; }
+  .def-t { font-size: 1.08rem; line-height: 1.5; color: #111827; flex: 1; font-weight: 600; }
+  .hl { background: #FEF08A; font-weight: 900; padding: 2px 6px; border-radius: 6px; color: #B45309; }
+  .m-spk { background: #fff; border: 2px solid #CBD5E1; border-radius: 50%; width: 38px; height: 38px; font-size: 1rem; cursor: pointer; flex-shrink: 0; }
+  .ko { position: relative; cursor: pointer; user-select: none; font-size: 1.02rem; line-height: 1.45; color: #065F46; font-weight: 800; margin-bottom: 10px; background: #D1FAE5; border: 2px solid #34D399; padding: 11px 14px; border-radius: 14px; text-align: left; }
+  .ko .dic { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 5px; opacity: 0.85; }
+  .ko.mask { background: #E5E7EB; color: transparent; border-color: #9CA3AF; overflow: hidden; }
+  .ko.mask::after { content: "🆘 막히면 터치! (한글 도움)"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #374151; font-size: 0.9rem; font-weight: 800; background: #E5E7EB; }
+  .ex { background: #F3F4F6; border-left: 5px solid #6B7280; border-radius: 12px; padding: 11px 14px; text-align: left; font-size: 0.98rem; line-height: 1.5; margin-bottom: 10px; }
+  .ex .k { display: block; font-size: 0.88rem; color: #047857; font-weight: 700; margin-top: 4px; }
+  .sent { background: #fff; border: 2px solid #C7D2FE; border-radius: 14px; padding: 14px; font-size: 1.15rem; line-height: 1.7; font-weight: 600; text-align: left; margin-bottom: 10px; }
+  .blank { display: inline-block; min-width: 70px; text-align: center; border-bottom: 3px solid var(--a); background: #FEF3C7; border-radius: 6px 6px 0 0; color: #B45309; font-weight: 900; padding: 0 6px; }
+  .blank.fill { background: #D1FAE5; border-bottom-color: var(--s); color: #065F46; }
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 12px; font-weight: 800; font-size: 0.98rem; cursor: pointer; background: var(--p); color: #fff; }
+  .btn.g { background: #6B7280; } .btn.gr { background: var(--s); } .btn.lt { background: #fff; color: #4B5563; border: 2px solid #D1D5DB; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .o-btn { padding: 15px 8px; font-size: 1.1rem; font-weight: 800; border: 2px solid #E5E7EB; border-radius: 12px; background: #fff; cursor: pointer; color: #111827; }
+  .fb { font-weight: 800; margin-top: 10px; min-height: 24px; font-size: 1rem; }
+  .slots { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; min-height: 58px; padding: 8px; background: #fff; border: 2px dashed #94A3B8; border-radius: 14px; margin-bottom: 10px; }
+  .slots.okk { border-color: var(--s); background: #ECFDF5; } .slots.ng { border-color: #EF4444; background: #FEF2F2; }
+  .pool { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 54px; margin-bottom: 6px; }
+  .tile { min-width: 40px; padding: 9px 10px; font-size: 1.3rem; font-weight: 900; border: none; border-radius: 12px; background: #EEF2FF; color: #3730A3; box-shadow: 0 3px 0 #A5B4FC; cursor: pointer; }
+  .tile.in { background: var(--p); color: #fff; box-shadow: 0 3px 0 #3730A3; }
+  .ans { font-size: 1.35rem; text-align: center; padding: 10px; width: 88%; border: 2px solid var(--p); border-radius: 12px; font-family: inherit; }
+  .diff { background: #FFF7ED; border: 2px solid #FDBA74; border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 0.95rem; line-height: 2; text-align: left; font-weight: 700; color: #7C2D12; }
+  .dw { font-size: 1.4rem; letter-spacing: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .ok-l { color: #059669; } .bad-l { color: #DC2626; text-decoration: line-through; } .miss-l { color: #fff; background: #DC2626; border-radius: 4px; padding: 0 3px; }
+  .paper { background: #FFFBEB; border: 2px dashed #F59E0B; border-radius: 14px; padding: 18px 10px; font-size: 1.1rem; font-weight: 800; color: #92400E; margin-bottom: 12px; }
+  .mark { display: grid; gap: 8px; margin-top: 12px; }
+  .big { font-size: 2rem; font-weight: 900; color: var(--p); margin: 6px 0 10px; }
+  .egg { font-size: 4.2rem; line-height: 1.2; animation: pop 0.6s ease; }
+  @keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .sum { text-align: left; background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.95rem; line-height: 1.7; font-weight: 700; }
+  .wchip { display: inline-block; background: #EEF2FF; color: #3730A3; border-radius: 8px; padding: 1px 8px; margin: 2px 3px 2px 0; font-weight: 800; }
+  .wk-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .wk-tabs button { flex: 1; padding: 9px; border: none; border-radius: 10px; background: #E5E7EB; font-weight: 800; cursor: pointer; color: #4B5563; }
+  .wk-tabs button.on { background: var(--p); color: #fff; }
+  .story { background: #FFFDF5; border: 2px solid #FDE68A; border-radius: 16px; padding: 16px; font-size: 1.15rem; line-height: 2; text-align: left; margin-bottom: 10px; }
+  .sw { background: #FEF08A; color: #92400E; font-weight: 900; border-radius: 6px; padding: 1px 5px; cursor: pointer; }
+  .sb { display: inline-block; min-width: 56px; text-align: center; background: #E5E7EB; color: #6B7280; font-weight: 900; border-radius: 6px; padding: 0 6px; font-size: 0.95rem; }
+  .sb.cur { background: #FEF3C7; color: #B45309; outline: 3px solid var(--a); }
+  .sb.fill { background: #D1FAE5; color: #065F46; font-size: 1.15rem; }
+  .bank { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .bank button { padding: 9px 12px; border: none; border-radius: 12px; background: #EEF2FF; color: #3730A3; font-weight: 800; font-size: 1rem; box-shadow: 0 3px 0 #A5B4FC; cursor: pointer; }
+  .bank button.used { opacity: 0.25; box-shadow: none; }
+  .bank button.no { background: #FEE2E2; color: #B91C1C; box-shadow: 0 3px 0 #FCA5A5; }
+  .tip { background: #F9FAFB; border: 2px solid #E5E7EB; border-radius: 14px; padding: 12px; text-align: left; margin-bottom: 10px; }
+  .pt { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 8px 0; }
+  .pt th, .pt td { border-bottom: 1px solid #E5E7EB; padding: 7px 4px; text-align: left; }
+  .pt th { font-size: 0.75rem; color: #6B7280; }
+  .pt td.w { font-weight: 900; font-size: 1.05rem; letter-spacing: 0.5px; }
+  .snd-src { font-size: 0.75rem; color: #9CA3AF; text-align: center; min-height: 18px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div id="gate" style="display:none;"></div>
+  <div id="home"></div>
+  <div id="play" style="display:none;">
+    <div class="top">
+      <button class="back" onclick="goHome()">◀ 홈</button>
+      <div class="ttl" id="playTitle"></div>
+      <button class="spd" id="spdBtn" onclick="togRate()"></button>
+    </div>
+    <div class="stg" id="stg"></div>
+    <div class="p-wrap"><div class="p-bar" id="pBar" style="width:0%;"></div></div>
+    <div id="content"></div>
+    <div class="snd-src" id="sndSrc"></div>
+  </div>
+  <div id="story" style="display:none;"></div>
+  <div id="parent" style="display:none;"></div>
+  <div id="catchV" style="display:none;"></div>
+  <div id="dexV" style="display:none;"></div>
+</div>
+<div id="pop" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="m-box" id="popBox"></div></div>
+<script>
+const db = {
+  "Week 5": [
+    {w:"crew",p:"[kru]",syl:["cr","ew"],def:"n. a group of <span class='hl'>people</span> who <span class='hl'>work together</span>",hint:"💡 함께 일하는(work together) 사람들 ➔ 승무원 / 팀",chunk:"🚢 a ship's crew",chunkKo:"배의 승무원팀",ex:"When the office closes, the cleaning crew starts work.",exKo:"사무실이 문을 닫으면 청소 팀이 일을 시작해요.",cb:"The <span class='wl'>entire</span> <span class='wl'>crew</span> went to the <span class='wl'>grand</span> <span class='wl'>exhibition</span>.",cbKo:"전체 팀원이 웅장한 전시회에 갔어요."},
+    {w:"definite",p:"[dɛfənɪt]",syl:["de","fi","nite"],def:"adj. <span class='hl'>certain</span>; <span class='hl'>clear</span>",hint:"💡 확실하고(certain) 분명한(clear) ➔ 확실한 / 분명한",chunk:"⚠️ a definite risk",chunkKo:"분명한 위험",ex:"The dates for my vacation are definite.",exKo:"내 휴가 날짜가 확실하게 정해졌어요.",cb:"It is <span class='wl'>definite</span> that the <span class='wl'>grand</span> party will <span class='wl'>last</span> all day.",cbKo:"그 성대한 파티가 하루 종일 계속될 것은 확실해요."},
+    {w:"entire",p:"[ɛn'taɪr]",syl:["en","tire"],def:"adj. <span class='hl'>whole</span>",hint:"💡 빠짐없이 전부 다(whole) ➔ 전체의",chunk:"🌎 my entire life",chunkKo:"내 평생 전체",ex:"My entire family likes cooking.",exKo:"우리 가족 전체가 요리하는 것을 좋아해요.",cb:"The <span class='wl'>host</span> welcomed the <span class='wl'>entire</span> <span class='wl'>crew</span>.",cbKo:"집주인이 전체 팀원들을 환영했어요."},
+    {w:"exhibition",p:"[ɛksə'bɪʃən]",syl:["ex","hi","bi","tion"],def:"n. a public <span class='hl'>show or display</span>",hint:"💡 사람들에게 보여주는 쇼(show) ➔ 전시회",chunk:"🖼️ to attend an exhibition",chunkKo:"전시회에 가다",ex:"Sally saw some incredible art at the exhibition.",exKo:"샐리는 전시회에서 놀라운 미술품을 보았어요.",cb:"We saw a <span class='wl'>fantastic</span> <span class='wl'>fairy</span> at the <span class='wl'>exhibition</span>.",cbKo:"우리는 전시회에서 환상적인 요정을 보았어요."},
+    {w:"fairy",p:"['fɛri]",syl:["fai","ry"],def:"n. an <span class='hl'>imaginary creature</span>",hint:"💡 상상 속의 생물(imaginary creature) ➔ 요정",chunk:"🧚 to believe in fairies",chunkKo:"요정을 믿다",ex:"There are many legends about fairies.",exKo:"요정에 대한 전설이 많이 있어요.",cb:"The <span class='wl'>entire</span> story about the <span class='wl'>fairy</span> is <span class='wl'>fantastic</span>.",cbKo:"그 요정에 대한 전체 이야기는 환상적이에요."},
+    {w:"fantastic",p:"[fæn'tæstɪk]",syl:["fan","tas","tic"],def:"adj. <span class='hl'>unreal</span>; <span class='hl'>imaginary</span>",hint:"💡 진짜가 아닌(unreal) 상상 속의 ➔ 환상적인 / 상상의",chunk:"🐉 a fantastic tale",chunkKo:"환상적인 이야기",ex:"I wonder if dragons are fantastic or real.",exKo:"나는 용이 상상 속 동물인지 진짜인지 궁금해요.",cb:"The <span class='wl'>host</span> told a <span class='wl'>fantastic</span> story about a <span class='wl'>fairy</span>.",cbKo:"주인이 요정에 대한 환상적인 이야기를 해주었어요."},
+    {w:"grand",p:"[grænd]",syl:["gr","and"],def:"adj. <span class='hl'>great</span>; <span class='hl'>important</span>",hint:"💡 아주 크고 멋지고(great) 중요한 ➔ 웅장한 / 성대한",chunk:"🎉 a grand party",chunkKo:"성대한 파티",ex:"I visited the Grand Palace in Thailand.",exKo:"나는 태국에 있는 웅장한 왕궁에 방문했어요.",cb:"The <span class='wl'>host</span> planned a <span class='wl'>grand</span> <span class='wl'>exhibition</span>.",cbKo:"진행자가 웅장한 전시회를 계획했어요."},
+    {w:"host",p:"[hoʊst]",syl:["ho","st"],def:"n. someone who <span class='hl'>has guests</span>",hint:"💡 손님(guests)을 초대한 사람 ➔ 주인 / 진행자",chunk:"🏠 a perfect host",chunkKo:"완벽한 집주인",ex:"Mark enjoys being the host when his friends visit.",exKo:"마크는 친구들이 놀러 올 때 주인이 되는 것을 즐겨요.",cb:"The <span class='wl'>host</span> will <span class='wl'>reserve</span> a table for the <span class='wl'>entire</span> <span class='wl'>crew</span>.",cbKo:"주인이 전체 팀원을 위해 식탁을 예약할 거예요."},
+    {w:"last",p:"[læst]",syl:["la","st"],def:"v. to <span class='hl'>continue</span>; to <span class='hl'>go on</span>",hint:"💡 멈추지 않고 계속 이어지다(go on) ➔ 계속되다",chunk:"🧱 built to last",chunkKo:"오래가도록 튼튼히 지어진",ex:"She thought the class would last forever.",exKo:"그녀는 수업이 영원히 계속될 거라고 생각했어요.",cb:"How long will the <span class='wl'>grand</span> <span class='wl'>exhibition</span> <span class='wl'>last</span>?",cbKo:"그 웅장한 전시회는 얼마나 오래 계속될까요?"},
+    {w:"reserve",p:"[rɪ'zɜrv]",syl:["re","ser","ve"],def:"v. to arrange for something to be <span class='hl'>kept for your use</span>",hint:"💡 내가 쓰려고 미리 맡아두다(kept) ➔ 예약하다",chunk:"🪑 to reserve a seat",chunkKo:"자리를 예약하다",ex:"I reserved a table for lunch.",exKo:"나는 점심 식사를 위해 식탁을 예약했어요.",cb:"Please <span class='wl'>reserve</span> a seat for the <span class='wl'>fantastic</span> <span class='wl'>exhibition</span>.",cbKo:"그 환상적인 전시회의 자리를 예약해 주세요."}
+  ],
+  "Week 6": [
+    {w:"boil",p:"[bɔɪl]",syl:["bo","il"],def:"v. to <span class='hl'>heat a liquid</span> until it starts to <span class='hl'>turn into gas</span>",hint:"💡 액체를 뜨겁게 데워 김이 나게 하다 ➔ 끓이다",chunk:"💨 to boil rapidly",chunkKo:"빠르게 보글보글 끓이다",ex:"I boiled water to cook pasta.",exKo:"나는 파스타를 요리하려고 물을 끓였어요.",cb:"We <span class='wl'>boil</span> water near the <span class='wl'>pond</span>.",cbKo:"우리는 연못 근처에서 물을 끓여요."},
+    {w:"crash",p:"[kræʃ]",syl:["cr","ash"],def:"v. to <span class='hl'>hit something</span>, usually causing damage",hint:"💡 무언가에 세게 부딪쳐서 부서지다 ➔ 충돌하다",chunk:"💥 to crash into",chunkKo:"~에 쾅 충돌하다",ex:"A car crashed in the tunnel.",exKo:"터널 안에서 자동차가 충돌했어요.",cb:"Do not <span class='wl'>slide</span> and <span class='wl'>crash</span> into the <span class='wl'>fence</span>.",cbKo:"미끄러져서 울타리에 충돌하지 마세요."},
+    {w:"depress",p:"[dɪ'prɛs]",syl:["de","press"],def:"v. to <span class='hl'>cause to feel sad</span>",hint:"💡 기분을 슬프게(sad) 만들다 ➔ 우울하게 하다",chunk:"🌧️ to depress someone",chunkKo:"누군가를 우울하게 만들다",ex:"Sometimes his lack of money depresses him.",exKo:"가끔 돈이 부족한 것이 그를 우울하게 만들어요.",cb:"Being in <span class='wl'>jail</span> will <span class='wl'>depress</span> him.",cbKo:"감옥에 있는 것은 그를 우울하게 할 거예요."},
+    {w:"fence",p:"[fɛns]",syl:["fen","ce"],def:"n. a <span class='hl'>structure that divides land</span>",hint:"💡 땅을 나누어 막아주는 구조물 ➔ 울타리 / 담장",chunk:"🏡 to build a fence",chunkKo:"울타리를 세우다",ex:"I love my new fence.",exKo:"나는 우리 집 새 울타리가 마음에 들어요.",cb:"Put a <span class='wl'>nail</span> in the wooden <span class='wl'>fence</span>.",cbKo:"나무 울타리에 못을 박으세요."},
+    {w:"horn",p:"[hɔrn]",syl:["h","orn"],def:"n. a <span class='hl'>hard, pointed growth</span> on an animal's head",hint:"💡 동물 머리에 난 단단하고 뾰족한 것 ➔ 뿔",chunk:"🐂 a sharp horn",chunkKo:"날카로운 뿔",ex:"Some male sheep have large horns.",exKo:"어떤 수컷 양들은 커다란 뿔을 가지고 있어요.",cb:"The goat hit the <span class='wl'>fence</span> with its <span class='wl'>horn</span>.",cbKo:"염소가 뿔로 울타리를 들이받았어요."},
+    {w:"jail",p:"[dʒeɪl]",syl:["jai","l"],def:"n. a place where <span class='hl'>people are kept</span> for doing something bad",hint:"💡 나쁜 짓을 한 사람을 가두는 곳 ➔ 감옥 / 교도소",chunk:"🚨 to get out of jail",chunkKo:"감옥에서 나오다",ex:"The man spent time in jail for stealing money.",exKo:"그 남자는 돈을 훔쳐서 감옥에서 시간을 보냈어요.",cb:"High walls <span class='wl'>surround</span> the <span class='wl'>jail</span>.",cbKo:"높은 벽이 감옥을 둘러싸고 있어요."},
+    {w:"nail",p:"[neɪl]",syl:["na","il"],def:"n. a <span class='hl'>thin piece of metal</span> used to hold things together",hint:"💡 물건을 고정하는 뾰족한 쇠조각 ➔ 못",chunk:"🔨 to hit a nail",chunkKo:"망치로 못을 박다",ex:"The nail is in the wood.",exKo:"못이 나무 판자에 박혀 있어요.",cb:"I used a <span class='wl'>nail</span> to fix the <span class='wl'>fence</span>.",cbKo:"나는 울타리를 고치려고 못을 사용했어요."},
+    {w:"pond",p:"[pɑnd]",syl:["p","ond"],def:"n. a <span class='hl'>small body of water</span>",hint:"💡 정원이나 공원에 있는 작은 물웅덩이 ➔ 연못",chunk:"🦆 to swim across a pond",chunkKo:"연못을 헤엄쳐 건너다",ex:"We have a pond in our garden.",exKo:"우리 집 정원에는 연못이 있어요.",cb:"Trees <span class='wl'>surround</span> the little <span class='wl'>pond</span>.",cbKo:"나무들이 작은 연못을 둘러싸고 있어요."},
+    {w:"slide",p:"[slaɪd]",syl:["sli","de"],def:"v. to <span class='hl'>move easily</span> across a surface",hint:"💡 바닥 위를 스르륵 매끄럽게 움직이다 ➔ 미끄러지다",chunk:"🛝 to slip and slide",chunkKo:"주르륵 미끄러지다",ex:"It's fun to slide on ice.",exKo:"얼음 위에서 미끄러지며 노는 건 재미있어요.",cb:"Ducks <span class='wl'>slide</span> on the frozen <span class='wl'>pond</span>.",cbKo:"오리들이 얼어붙은 연못 위에서 미끄러져요."},
+    {w:"surround",p:"[sə'raʊnd]",syl:["sur","round"],def:"v. to <span class='hl'>be all around</span>",hint:"💡 사방을 빙 둘러서 에워싸다 ➔ 둘러싸다",chunk:"🌳 to entirely surround",chunkKo:"완전히 둘러싸다",ex:"The sea surrounds the piece of land.",exKo:"바다가 그 육지를 사방으로 둘러싸고 있어요.",cb:"A wooden <span class='wl'>fence</span> will <span class='wl'>surround</span> the <span class='wl'>pond</span>.",cbKo:"나무 울타리가 연못을 둘러쌀 거예요."}
+  ],
+  "Week 7": [
+    {w:"advise",p:"[æd'vaɪz]",syl:["ad","vise"],def:"v. to <span class='hl'>give advice</span>",hint:"💡 도움이 되는 말(advice)을 해주다 ➔ 조언하다 / 충고하다",chunk:"🤝 to advise against",chunkKo:"~하지 말라고 충고하다",ex:"She advised the couple to forgive each other.",exKo:"그녀는 부부에게 서로 용서하라고 조언했어요.",cb:"Doctors <span class='wl'>advise</span> taking this <span class='wl'>drug</span> for <span class='wl'>influenza</span>.",cbKo:"의사들은 독감에 이 약을 먹으라고 조언해요."},
+    {w:"appreciate",p:"[ə'priʃiˌeɪt]",syl:["ap","pre","ci","ate"],def:"v. to <span class='hl'>recognize and be thankful</span> for",hint:"💡 고마움을 느끼고 가치를 알아주다 ➔ 고마워하다",chunk:"❤️ to fully appreciate",chunkKo:"진심으로 고마워하다",ex:"Everyone appreciated the dessert that Lucy made.",exKo:"모두가 루시가 만든 디저트를 고맙게 즐겼어요.",cb:"I <span class='wl'>appreciate</span> how you <span class='wl'>advise</span> me.",cbKo:"나에게 조언해 주어서 정말 고마워요."},
+    {w:"chain",p:"[tʃeɪn]",syl:["ch","ain"],def:"n. a <span class='hl'>length of rings</span> joined together",hint:"💡 쇠고리들을 길게 연결한 줄 ➔ 사슬 / 목걸이",chunk:"🔗 a gold chain",chunkKo:"금목걸이 (금사슬)",ex:"There is a chain on the fence.",exKo:"울타리에 쇠사슬이 걸려 있어요.",cb:"The <span class='wl'>tough</span> metal <span class='wl'>chain</span> is heavy to <span class='wl'>weigh</span>.",cbKo:"그 튼튼한 쇠사슬은 무게를 재기에 무거워요."},
+    {w:"drug",p:"[drʌg]",syl:["dr","ug"],def:"n. a <span class='hl'>medicine</span> used to treat diseases",hint:"💡 병을 고치는 데 쓰는 약(medicine) ➔ 약 / 약물",chunk:"💊 a powerful drug",chunkKo:"효과가 강력한 약",ex:"She has to take a drug twice a day.",exKo:"그녀는 하루에 두 번 약을 먹어야 해요.",cb:"This <span class='wl'>drug</span> helps people with <span class='wl'>influenza</span>.",cbKo:"이 약은 독감에 걸린 사람들을 도와줘요."},
+    {w:"influenza",p:"[ˌɪnflu'ɛnzə]",syl:["in","flu","en","za"],def:"n. an <span class='hl'>illness</span> that causes <span class='hl'>fever and headache</span>",hint:"💡 열과 두통이 나는 심한 감기 병 ➔ 독감 (flu)",chunk:"🤒 to catch influenza",chunkKo:"독감에 걸리다",ex:"She is suffering from influenza.",exKo:"그녀는 독감에 걸려 고생하고 있어요.",cb:"Hot <span class='wl'>steam</span> and a <span class='wl'>drug</span> help cure <span class='wl'>influenza</span>.",cbKo:"따뜻한 증기와 약이 독감을 낫게 도와줘요."},
+    {w:"nest",p:"[nɛst]",syl:["n","est"],def:"n. a <span class='hl'>structure made by a bird</span>",hint:"💡 새(bird)가 알을 낳으려고 만든 집 ➔ 새 둥지",chunk:"🐣 an empty nest",chunkKo:"텅 빈 새 둥지",ex:"There are eggs in the nest.",exKo:"새 둥지 안에 알들이 있어요.",cb:"Small birds <span class='wl'>struggle</span> to build a <span class='wl'>tough</span> <span class='wl'>nest</span>.",cbKo:"작은 새들이 튼튼한 둥지를 지으려고 애써요."},
+    {w:"steam",p:"[stim]",syl:["st","ea","m"],def:"n. the <span class='hl'>gas produced</span> when <span class='hl'>water boils</span>",hint:"💡 물이 끓을 때 나오는 기체 ➔ 수증기 / 김",chunk:"♨️ hot steam",chunkKo:"뜨거운 수증기(김)",ex:"The buns are cooked with steam.",exKo:"찐빵은 뜨거운 수증기로 쪄서 요리해요.",cb:"Hot <span class='wl'>steam</span> makes <span class='wl'>tough</span> food soft.",cbKo:"뜨거운 수증기가 질긴 음식을 부드럽게 만들어요."},
+    {w:"struggle",p:"[ˈstrʌgəl]",syl:["strug","gle"],def:"v. to <span class='hl'>have difficulty</span>",hint:"💡 힘들어서 낑낑대며 애를 쓰다 ➔ 애쓰다 / 발버둥치다",chunk:"🧗 to struggle to understand",chunkKo:"이해하려고 끙끙대며 애쓰다",ex:"Amy struggled to bring her bike up the slope.",exKo:"에이미는 언덕 위로 자전거를 끌고 올라가느라 애먹었어요.",cb:"Do not <span class='wl'>struggle</span> alone; I will <span class='wl'>advise</span> you.",cbKo:"혼자 끙끙대지 마세요, 내가 조언해 줄게요."},
+    {w:"tough",p:"[tʌf]",syl:["to","ugh"],def:"adj. <span class='hl'>strong; not easily broken</span>",hint:"💡 쉽게 안 부러지고 튼튼하고 질긴 ➔ 튼튼한 / 질긴",chunk:"🥩 tough meat",chunkKo:"씹기 힘들게 질긴 고기",ex:"I bought a tough pair of gloves for working in my yard.",exKo:"나는 마당에서 일할 때 끼려고 튼튼한 장갑을 샀어요.",cb:"A <span class='wl'>tough</span> <span class='wl'>chain</span> is hard to break.",cbKo:"튼튼한 쇠사슬은 끊기가 어려워요."},
+    {w:"weigh",p:"[weɪ]",syl:["we","igh"],def:"v. to <span class='hl'>measure how heavy</span> something is",hint:"💡 얼마나 무거운지 저울로 재다 ➔ 무게를 달다",chunk:"⚖️ to weigh oneself",chunkKo:"자기 몸무게를 재다",ex:"I weigh the ingredients when I am cooking.",exKo:"나는 요리할 때 재료들의 무게를 저울로 재요.",cb:"Let us <span class='wl'>weigh</span> the gold <span class='wl'>chain</span>.",cbKo:"금목걸이의 무게를 달아봅시다."}
+  ],
+  "Week 8": [
+    {w:"cloth",p:"[klɔθ]",syl:["cl","oth"],def:"n. a <span class='hl'>type of material</span>",hint:"💡 옷이나 이불을 만드는 옷감 재료 ➔ 천 / 옷감",chunk:"🧵 to produce cloth",chunkKo:"천(옷감)을 만들다",ex:"I might buy some cloth to make sheets.",exKo:"침대 시트를 만들려고 천을 좀 살지도 몰라요.",cb:"We use <span class='wl'>cotton</span> <span class='wl'>cloth</span> to make a <span class='wl'>costume</span>.",cbKo:"우리는 의상을 만들려고 면으로 된 천을 써요."},
+    {w:"costume",p:"[ˈkɑstum]",syl:["cos","tume"],def:"n. a <span class='hl'>special set of clothes</span>",hint:"💡 공연이나 축제 때 입는 특별한 옷 ➔ 의상 / 분장복",chunk:"🎭 a colorful costume",chunkKo:"알록달록한 화려한 의상",ex:"They wear the national costume when they dance.",exKo:"그들은 춤을 출 때 나라의 전통 의상을 입어요.",cb:"The <span class='wl'>costume</span> has soft <span class='wl'>fur</span> on the <span class='wl'>edge</span>.",cbKo:"그 의상은 끝부분에 부드러운 털이 달려 있어요."},
+    {w:"cotton",p:"[ˈkɑtən]",syl:["cot","ton"],def:"n. <span class='hl'>cloth made from a plant</span> with white fibers",hint:"💡 하얀 솜이 열리는 목화 식물로 만든 천 ➔ 면 / 솜",chunk:"👕 a cotton shirt",chunkKo:"부드러운 면 셔츠",ex:"Towels are often made of cotton.",exKo:"수건은 주로 부드러운 면으로 만들어져요.",cb:"Soft <span class='wl'>cotton</span> is a great <span class='wl'>cloth</span>.",cbKo:"부드러운 면은 아주 훌륭한 옷감이에요."},
+    {w:"edge",p:"[ɛdʒ]",syl:["ed","ge"],def:"n. the <span class='hl'>outer point</span> of something",hint:"💡 물건이나 장소의 맨 바깥쪽 끝부분 ➔ 가장자리 / 끝",chunk:"⛰️ the edge of a cliff",chunkKo:"절벽의 아슬아슬한 끝부분",ex:"The edge of a knife is sharp.",exKo:"칼의 날(끝부분)은 날카로워요.",cb:"The path at the <span class='wl'>edge</span> is very <span class='wl'>narrow</span>.",cbKo:"가장자리에 있는 길은 매우 좁아요."},
+    {w:"fur",p:"[fɜr]",syl:["f","ur"],def:"n. the <span class='hl'>hair that covers</span> an animal",hint:"💡 동물 몸을 덮고 있는 북슬북슬한 털 ➔ 동물의 털 / 모피",chunk:"🧥 fake fur",chunkKo:"인조 모피 (가짜 털)",ex:"Coats made of fur are expensive.",exKo:"동물의 털(모피)로 만든 코트는 비싸요.",cb:"My cat has white <span class='wl'>fur</span> like <span class='wl'>cotton</span>.",cbKo:"내 고양이는 솜처럼 하얀 털을 가졌어요."},
+    {w:"link",p:"[lɪŋk]",syl:["li","nk"],def:"v. to <span class='hl'>join; to connect</span>",hint:"💡 떨어져 있는 둘을 하나로 이어 붙이다 ➔ 연결하다",chunk:"🤝 to firmly link",chunkKo:"단단하게 연결하다",ex:"They linked hands to show friendship.",exKo:"그들은 우정을 보여주려고 손을 꼭 맞잡았어요.",cb:"Bridges <span class='wl'>link</span> the <span class='wl'>narrow</span> roads.",cbKo:"다리들이 좁은 도로들을 서로 연결해 줘요."},
+    {w:"narrow",p:"[ˈnæroʊ]",syl:["nar","row"],def:"adj. having a <span class='hl'>small distance</span> from one side to the other",hint:"💡 양옆의 폭이 넓지 않고 좁다란 ➔ 좁은",chunk:"↔️ to become narrow",chunkKo:"폭이 점점 좁아지다",ex:"The street is too narrow for a car.",exKo:"그 길은 자동차가 지나가기에는 너무 좁아요.",cb:"Cut the <span class='wl'>cloth</span> into <span class='wl'>narrow</span> strips.",cbKo:"천을 좁고 긴 모양으로 자르세요."},
+    {w:"succeed",p:"[səkˈsid]",syl:["suc","ceed"],def:"v. to <span class='hl'>achieve</span> what you wanted to do",hint:"💡 바라던 목표를 마침내 이루어내다 ➔ 성공하다",chunk:"🏆 likely to succeed",chunkKo:"성공할 가능성이 높은",ex:"Lena succeeded in winning the race.",exKo:"레나는 달리기 경주에서 우승하는 데 성공했어요.",cb:"Use a good <span class='wl'>technique</span> to <span class='wl'>succeed</span>.",cbKo:"성공하려면 좋은 기술을 사용하세요."},
+    {w:"suppose",p:"[səˈpoʊz]",syl:["sup","pose"],def:"v. to <span class='hl'>think something is likely</span> to be true",hint:"💡 아마 ~일 거라고 머릿속으로 생각하다 ➔ 추측하다 / 생각하다",chunk:"🤔 to mistakenly suppose",chunkKo:"잘못 생각하다(착각하다)",ex:"Do you suppose it will rain?",exKo:"너는 비가 올 거라고 생각하니?",cb:"I <span class='wl'>suppose</span> she will <span class='wl'>succeed</span>.",cbKo:"나는 그녀가 성공할 거라고 생각해요."},
+    {w:"technique",p:"[tɛkˈnik]",syl:["tech","nique"],def:"n. a <span class='hl'>method of doing something</span>",hint:"💡 무언가를 잘 해내는 특별한 방법 ➔ 기술 / 기법",chunk:"🎨 to learn a new technique",chunkKo:"새로운 기술(기법)을 배우다",ex:"Maggie uses a unique painting technique.",exKo:"매기는 독특한 그림 그리기 기법을 사용해요.",cb:"This sewing <span class='wl'>technique</span> joins <span class='wl'>cloth</span> well.",cbKo:"이 바느질 기술은 천을 잘 이어 붙여요."}
+  ],
+  "Week 9": [
+    {w:"attitude",p:"[ˈætəˌtud]",syl:["at","ti","tude"],def:"n. one's <span class='hl'>opinion or feelings</span>",hint:"💡 어떤 일에 대한 마음가짐이나 행동거지 ➔ 태도",chunk:"🔄 to change one's attitude",chunkKo:"마음가짐(태도)을 바꾸다",ex:"She advised Max to think about his bad attitude.",exKo:"그녀는 맥스에게 나쁜 태도에 대해 반성해보라고 조언했어요.",cb:"A good <span class='wl'>attitude</span> helps you <span class='wl'>behave</span> well.",cbKo:"좋은 태도는 바르게 행동하도록 도와줘요."},
+    {w:"aware",p:"[əˈwɛr]",syl:["a","ware"],def:"adj. <span class='hl'>knowing about</span> a situation",hint:"💡 어떤 사실을 깨닫고 잘 알고 있는 ➔ 알고 있는 / 눈치챈",chunk:"👀 to become aware of",chunkKo:"~을 알아차리다(깨닫다)",ex:"Tina was suddenly aware of a pain in her tooth.",exKo:"티나는 갑자기 이가 아프다는 것을 알아차렸어요.",cb:"We are <span class='wl'>aware</span> of the main <span class='wl'>function</span>.",cbKo:"우리는 주요 기능을 잘 알고 있어요."},
+    {w:"behave",p:"[bɪˈheɪv]",syl:["be","have"],def:"v. to <span class='hl'>do and say things</span> in a particular way",hint:"💡 예의 바르게 말하고 행동하다 ➔ 행동하다 / 예의 바르게 굴다",chunk:"⭐ to behave nicely",chunkKo:"예의 바르고 착하게 행동하다",ex:"I'm struggling to teach my cat to behave.",exKo:"나는 고양이에게 얌전히 행동하는 법을 가르치느라 애먹고 있어요.",cb:"People with a kind <span class='wl'>attitude</span> <span class='wl'>behave</span> nicely.",cbKo:"친절한 태도를 가진 사람들은 바르게 행동해요."},
+    {w:"central",p:"[ˈsɛntrəl]",syl:["cen","tral"],def:"adj. in the <span class='hl'>center</span> or middle",hint:"💡 한가운데(center)에 있는 ➔ 중심의 / 중앙의",chunk:"📍 central part of town",chunkKo:"마을의 한가운데 중심가",ex:"The central stone in my ring is blue.",exKo:"내 반지의 한가운데에 박힌 보석은 파란색이에요.",cb:"The park is in the <span class='wl'>central</span> area near the <span class='wl'>coast</span>.",cbKo:"그 공원은 해안 근처 중심 지역에 있어요."},
+    {w:"characteristic",p:"[ˌkɛrəktəˈrɪstɪk]",syl:["char","ac","ter","is","tic"],def:"n. a <span class='hl'>quality</span> of someone or something",hint:"💡 다른 것과 구별되는 고유한 성질 ➔ 특징 / 특성",chunk:"🌟 a unique characteristic",chunkKo:"독특한 특징",ex:"A lack of plants is a characteristic of a desert.",exKo:"식물이 거의 없는 것은 사막의 특징이에요.",cb:"Warm weather is a <span class='wl'>characteristic</span> of this <span class='wl'>coast</span>.",cbKo:"따뜻한 날씨는 이 해안가의 특징이에요."},
+    {w:"coast",p:"[koʊst]",syl:["coa","st"],def:"n. the <span class='hl'>land along the sea</span>",hint:"💡 바다(sea)와 맞닿아 있는 육지 ➔ 해안 / 바닷가",chunk:"🌊 on the coast",chunkKo:"해안가에 (바닷가에)",ex:"The helicopter crew rescued people along the coast.",exKo:"헬리콥터 구조대원들이 해안가를 따라 사람들을 구조했어요.",cb:"The weather on the <span class='wl'>coast</span> is <span class='wl'>favorable</span>.",cbKo:"해안가의 날씨가 아주 좋네요."},
+    {w:"cruelty",p:"[ˈkruəlti]",syl:["cru","el","ty"],def:"n. <span class='hl'>behavior that causes pain</span> or suffering to others",hint:"💡 남이나 동물에게 고통을 주는 못된 행동 ➔ 잔인함 / 학대",chunk:"⛓️ cruelty toward",chunkKo:"~에 대한 잔인한 학대",ex:"Some say it is an example of cruelty to put a chain on a dog.",exKo:"어떤 사람들은 개를 쇠사슬로 묶어두는 것이 학대라고 말해요.",cb:"We must be <span class='wl'>aware</span> of animal <span class='wl'>cruelty</span>.",cbKo:"우리는 동물 학대에 대해 경각심을 가져야 해요."},
+    {w:"director",p:"[dəˈrɛktər]",syl:["di","rec","tor"],def:"n. a person making a movie who <span class='hl'>tells the actors what to do</span>",hint:"💡 영화를 만들며 배우들을 지휘하는 사람 ➔ 감독",chunk:"🎬 a popular director",chunkKo:"인기 있는 영화감독",ex:"The director is trying some new camera techniques.",exKo:"그 영화감독은 새로운 카메라 기법을 시도하고 있어요.",cb:"The <span class='wl'>director</span> filmed a movie on the <span class='wl'>coast</span>.",cbKo:"감독은 해안가에서 영화를 촬영했어요."},
+    {w:"favorable",p:"[ˈfeɪvərəbəl]",syl:["fa","vor","a","ble"],def:"adj. giving an <span class='hl'>advantage</span>",hint:"💡 나에게 유리하고 도움이 되는, 반응이 좋은 ➔ 호의적인 / 유리한",chunk:"🌤️ favorable weather conditions",chunkKo:"활동하기에 좋은 날씨 조건",ex:"Max has a favorable opinion of the game.",exKo:"맥스는 그 게임에 대해 호의적인(좋은) 생각을 가지고 있어요.",cb:"The <span class='wl'>director</span> got a <span class='wl'>favorable</span> review.",cbKo:"그 감독은 호의적인 평가를 받았어요."},
+    {w:"function",p:"[ˈfʌŋkʃən]",syl:["func","tion"],def:"n. the <span class='hl'>way in which something works</span>",hint:"💡 기계나 도구가 작동하는 역할 ➔ 기능 / 역할",chunk:"⚙️ the main function",chunkKo:"가장 중요한 주요 기능",ex:"My phone has many useful functions.",exKo:"내 스마트폰에는 유용한 기능들이 많이 있어요.",cb:"The <span class='wl'>central</span> button has a special <span class='wl'>function</span>.",cbKo:"가운데 있는 버튼은 특별한 기능을 가지고 있어요."}
+  ],
+  "Week 10": [
+    {w:"awake",p:"[əˈweɪk]",syl:["a","wake"],def:"adj. <span class='hl'>not sleeping</span>",hint:"💡 잠들지 않고 눈을 뜨고 있는 ➔ 깨어 있는",chunk:"⏰ to lie awake",chunkKo:"잠들지 못하고 누워 있다",ex:"The baby is still awake.",exKo:"아기가 아직 잠들지 않고 깨어 있어요.",cb:"The tired <span class='wl'>guy</span> could <span class='wl'>hardly</span> stay <span class='wl'>awake</span>.",cbKo:"피곤한 그 남자는 거의 깨어 있을 수가 없었어요."},
+    {w:"fault",p:"[fɔlt]",syl:["fau","lt"],def:"n. <span class='hl'>responsibility</span> for something wrong",hint:"💡 잘못된 일에 대한 실수나 책임 ➔ 잘못 / 탓 / 실수",chunk:"⚠️ my fault",chunkKo:"내 잘못(내 탓)",ex:"It's my fault that I dropped the plate.",exKo:"접시를 떨어뜨린 것은 내 잘못(내 탓)이에요.",cb:"It is not your <span class='wl'>fault</span>.",cbKo:"그건 네 잘못이 아니야."},
+    {w:"formal",p:"[ˈfɔrməl]",syl:["for","mal"],def:"adj. <span class='hl'>suitable for serious occasions</span>",hint:"💡 중요한 행사에 어울리게 예의와 격식을 차린 ➔ 격식을 차린 / 공식적인",chunk:"👔 a formal occasion",chunkKo:"격식을 차려야 하는 공식 행사",ex:"Karl put on formal clothes for his company dinner.",exKo:"칼은 회사 저녁 모임을 위해 정장을 입었어요.",cb:"That nice <span class='wl'>guy</span> wore a <span class='wl'>formal</span> suit.",cbKo:"그 멋진 남자는 격식 있는 정장을 입었어요."},
+    {w:"fortune",p:"[ˈfɔrtʃən]",syl:["for","tune"],def:"n. a <span class='hl'>large quantity of money</span>",hint:"💡 어마어마하게 많은 돈이나 행운 ➔ 큰 재산 / 거금",chunk:"💰 to make a fortune",chunkKo:"큰돈(떼돈)을 벌다",ex:"Jerry's house and car are worth a fortune.",exKo:"제리의 집과 자동차는 엄청난 재산 가치가 있어요.",cb:"Even a big <span class='wl'>fortune</span> cannot <span class='wl'>satisfy</span> everyone.",cbKo:"아무리 큰 재산도 모든 사람을 만족시킬 수는 없어요."},
+    {w:"freedom",p:"[ˈfridəm]",syl:["free","dom"],def:"n. the <span class='hl'>state of being able to do what you want</span>",hint:"💡 하고 싶은 것을 마음대로 할 수 있는 상태 ➔ 자유",chunk:"🕊️ to lose one's freedom",chunkKo:"자유를 잃다",ex:"Jack feels complete freedom at the beach.",exKo:"잭은 해변에서 완벽한 자유를 느껴요.",cb:"We know the <span class='wl'>importance</span> of <span class='wl'>freedom</span> and <span class='wl'>rights</span>.",cbKo:"우리는 자유와 권리의 중요성을 알고 있어요."},
+    {w:"guy",p:"[gaɪ]",syl:["g","uy"],def:"n. <span class='hl'>man</span> (informal)",hint:"💡 남자를 친근하게 부르는 말 ➔ 남자 / 녀석 / 친구",chunk:"🧑 an average guy",chunkKo:"평범한 남자",ex:"Paul is a nice guy who likes to help the homeless.",exKo:"폴은 어려운 사람들을 돕기 좋아하는 착한 남자예요.",cb:"That <span class='wl'>guy</span> made a huge <span class='wl'>fortune</span>.",cbKo:"저 남자는 엄청난 재산을 벌었어요."},
+    {w:"hardly",p:"[ˈhɑrdli]",syl:["hard","ly"],def:"adv. <span class='hl'>only just; not much</span>",hint:"💡 너무 적어서 거의 ~하지 않다 ➔ 거의 ~않다",chunk:"🌙 to hardly know someone",chunkKo:"누군가를 거의 알지 못하다",ex:"He is so tired he can hardly stay awake.",exKo:"그는 너무 피곤해서 거의 깨어 있을 수가 없어요.",cb:"Small snacks <span class='wl'>hardly</span> <span class='wl'>satisfy</span> my hunger.",cbKo:"작은 간식은 내 배고픔을 거의 채워주지 못해요."},
+    {w:"importance",p:"[ɪmˈpɔrtəns]",syl:["im","por","tance"],def:"n. the state of <span class='hl'>being important</span>",hint:"💡 얼마나 중요한지를 나타내는 말 ➔ 중요성 / 중요함",chunk:"📜 historical importance",chunkKo:"역사적인 중요성",ex:"The doctor explained the importance of a strong spine.",exKo:"의사 선생님은 튼튼한 척추의 중요성을 설명해 주셨어요.",cb:"Everyone knows the <span class='wl'>importance</span> of equal <span class='wl'>rights</span>.",cbKo:"모두가 평등한 권리의 중요성을 알아요."},
+    {w:"right",p:"[raɪt]",syl:["r","ight"],def:"n. <span class='hl'>something that you are allowed</span> by law",hint:"💡 법으로 당연히 누릴 수 있게 보장된 것 ➔ 권리",chunk:"⚖️ to know one's rights",chunkKo:"자신의 권리를 알다",ex:"Men and women should have equal rights.",exKo:"남자와 여자는 동등한 권리를 가져야 해요.",cb:"<span class='wl'>Freedom</span> is a basic human <span class='wl'>right</span>.",cbKo:"자유는 인간의 기본적인 권리예요."},
+    {w:"satisfy",p:"[ˈsætəsˌfaɪ]",syl:["sat","is","fy"],def:"v. to <span class='hl'>fulfill someone's needs</span> or wishes",hint:"💡 원하는 것을 흡족하게 채워주다 ➔ 만족시키다",chunk:"😊 to more than satisfy",chunkKo:"충분히 만족시키다",ex:"Jeremy always satisfies his customers.",exKo:"제레미는 언제나 손님들을 만족시켜요.",cb:"We tried to <span class='wl'>satisfy</span> every <span class='wl'>guy</span>.",cbKo:"우리는 모든 사람들을 만족시키려고 노력했어요."}
+  ],
+  "Week 11": [
+    {w:"assignment",p:"[əˈsaɪnmənt]",syl:["as","sign","ment"],def:"n. a <span class='hl'>piece of work</span> you are given to do",hint:"💡 학교나 학원에서 해오라고 내주는 일 ➔ 과제 / 숙제",chunk:"📝 to give an assignment",chunkKo:"숙제(과제)를 내주다",ex:"The students are working on an English assignment.",exKo:"학생들이 영어 과제를 열심히 하고 있어요.",cb:"Reading a <span class='wl'>poet</span>'s book is our <span class='wl'>assignment</span>.",cbKo:"시인의 책을 읽는 것이 우리 숙제예요."},
+    {w:"belief",p:"[bɪˈlif]",syl:["be","lief"],def:"n. a <span class='hl'>certainty</span> that something is true or real",hint:"💡 어떤 것이 진짜라고 굳게 믿는 마음 ➔ 믿음 / 신념",chunk:"🙏 to challenge a belief",chunkKo:"기존의 믿음에 도전하다",ex:"It is my belief that fairies are real.",exKo:"요정이 진짜로 존재한다는 것이 나의 믿음이에요.",cb:"My <span class='wl'>belief</span> in friendship will last <span class='wl'>forever</span>.",cbKo:"우정에 대한 내 믿음은 영원할 거예요."},
+    {w:"forever",p:"[fɔrˈɛvər]",syl:["for","ev","er"],def:"adv. <span class='hl'>for always</span>",hint:"💡 끝없이 언제나 계속해서(always) ➔ 영원히",chunk:"⏳ to last forever",chunkKo:"영원히 계속되다",ex:"They want to live by the coast forever.",exKo:"그들은 바닷가에서 영원히 살고 싶어 해요.",cb:"Great <span class='wl'>poets</span> are remembered <span class='wl'>forever</span>.",cbKo:"위대한 시인들은 영원히 기억돼요."},
+    {w:"influence",p:"[ˈɪnfluəns]",syl:["in","flu","ence"],def:"n. the <span class='hl'>power to affect others</span>",hint:"💡 다른 사람의 생각이나 행동을 바꾸는 힘 ➔ 영향 / 영향력",chunk:"⚠️ a bad influence",chunkKo:"나쁜 영향",ex:"TV shows can strongly influence kids.",exKo:"TV 프로그램은 아이들에게 강하게 영향을 줄 수 있어요.",cb:"Good books have a great <span class='wl'>influence</span>.",cbKo:"좋은 책은 훌륭한 영향력을 가지고 있어요."},
+    {w:"joy",p:"[dʒɔɪ]",syl:["j","oy"],def:"n. <span class='hl'>great happiness</span>",hint:"💡 마음이 아주 행복하고 신나는 감정 ➔ 큰 기쁨 / 즐거움",chunk:"🎉 full of joy",chunkKo:"기쁨으로 가득 찬",ex:"Wearing costumes brings my children great joy.",exKo:"멋진 의상을 입는 것은 내 아이들에게 큰 기쁨을 줘요.",cb:"It brings me <span class='wl'>joy</span> to <span class='wl'>row</span> a boat.",cbKo:"보트를 노 저어 타는 것은 내게 큰 기쁨을 줘요."},
+    {w:"lean",p:"[lin]",syl:["l","ea","n"],def:"v. to <span class='hl'>bend your body</span> in a certain direction",hint:"💡 몸을 한쪽으로 비스듬히 기울이거나 기대다 ➔ 기대다 / 기울이다",chunk:"🧱 to lean back",chunkKo:"몸을 뒤로 기대다",ex:"That guy is leaning against the wall.",exKo:"저 남자는 벽에 몸을 기대어 서 있어요.",cb:"Do not <span class='wl'>lean</span> over when you <span class='wl'>row</span>.",cbKo:"노를 저을 때 몸을 밖으로 기울이지 마세요."},
+    {w:"ordinary",p:"[ˈɔrdənˌɛri]",syl:["or","di","nar","y"],def:"adj. <span class='hl'>normal; not special</span>",hint:"💡 특별하지 않고 보통의 ➔ 평범한 / 보통의",chunk:"👤 rather ordinary",chunkKo:"다소 평범한",ex:"We are just an ordinary family.",exKo:"우리는 그저 화목하고 평범한 가족이에요.",cb:"Even an <span class='wl'>ordinary</span> day can be full of <span class='wl'>joy</span>.",cbKo:"평범한 하루라도 기쁨으로 가득 찰 수 있어요."},
+    {w:"poet",p:"[ˈpoʊət]",syl:["po","et"],def:"n. a person who <span class='hl'>writes poems</span>",hint:"💡 아름다운 시(poem)를 짓는 사람 ➔ 시인",chunk:"✍️ a well-known poet",chunkKo:"유명한 시인",ex:"We saw a statue of the famous poet, Shakespeare.",exKo:"우리는 유명한 시인 셰익스피어의 동상을 보았어요.",cb:"The <span class='wl'>poet</span> wrote about <span class='wl'>joy</span> and <span class='wl'>belief</span>.",cbKo:"그 시인은 기쁨과 믿음에 대한 시를 썼어요."},
+    {w:"row",p:"[roʊ]",syl:["r","ow"],def:"v. to <span class='hl'>move a boat</span> using oars",hint:"💡 노(oars)를 저어서 배를 움직이다 ➔ 노를 젓다",chunk:"🚣 to row down the river",chunkKo:"강을 따라 배를 노 저어 가다",ex:"They rowed a boat on the pond in the park.",exKo:"그들은 공원 연못에서 보트를 노 저어 탔어요.",cb:"We <span class='wl'>row</span> the boat with great <span class='wl'>joy</span>.",cbKo:"우리는 큰 기쁨을 느끼며 보트 노를 저어요."},
+    {w:"thus",p:"[ðʌs]",syl:["th","us"],def:"adv. <span class='hl'>so</span>",hint:"💡 앞의 이유 때문에 '그래서(so)' ➔ 따라서 / 그러므로",chunk:"✨ and thus",chunkKo:"그리고 그 결과 (따라서)",ex:"I am aware that my life is good. Thus, I try to help the poor.",exKo:"내 삶이 행복하다는 걸 알아요. 따라서 어려운 이웃을 도우려 해요.",cb:"He finished his <span class='wl'>assignment</span>; <span class='wl'>thus</span>, he can play.",cbKo:"그는 숙제를 끝냈어요. 따라서 이제 놀 수 있어요."}
+  ],
+  "Week 12": [
+    {w:"ceremony",p:"[ˈsɛrəˌmoʊni]",syl:["cer","e","mo","ny"],def:"n. a <span class='hl'>set of formal acts</span> for an occasion",hint:"💡 졸업식이나 결혼식처럼 축하하는 공식 행사 ➔ 의식 / 기념식",chunk:"💒 a wedding ceremony",chunkKo:"결혼식",ex:"Her entire family came to her graduation ceremony.",exKo:"그녀의 온 가족이 졸업식 행사에 참석했어요.",cb:"The <span class='wl'>tournament</span> ended with a grand <span class='wl'>ceremony</span>.",cbKo:"그 스포츠 대회는 성대한 기념식으로 끝났어요."},
+    {w:"emotion",p:"[ɪˈmoʊʃən]",syl:["e","mo","tion"],def:"n. a <span class='hl'>strong feeling</span>",hint:"💡 기쁨, 슬픔처럼 마음에서 우러나는 강한 느낌 ➔ 감정",chunk:"💬 to speak with emotion",chunkKo:"감정을 담아 말하다",ex:"Joy is filled with a positive emotion.",exKo:"조이는 긍정적인 감정으로 가득 차 있어요.",cb:"Her <span class='wl'>gentle</span> words showed warm <span class='wl'>emotion</span>.",cbKo:"그녀의 다정한 말에는 따뜻한 감정이 담겨 있었어요."},
+    {w:"gentle",p:"[ˈdʒɛntəl]",syl:["gen","tle"],def:"adj. <span class='hl'>kind and calm</span>",hint:"💡 성격이나 손길이 친절하고 차분한 ➔ 다정한 / 부드러운",chunk:"🐱 surprisingly gentle",chunkKo:"놀라울 정도로 온순하고 부드러운",ex:"She knows to be gentle with the little cat.",exKo:"그녀는 아기 고양이를 부드럽게 다룰 줄 알아요.",cb:"The <span class='wl'>handsome</span> boy has a <span class='wl'>gentle</span> smile.",cbKo:"그 잘생긴 소년은 다정한 미소를 가졌어요."},
+    {w:"handsome",p:"[ˈhænsəm]",syl:["hand","some"],def:"adj. <span class='hl'>good looking; attractive</span>",hint:"💡 외모가 멋지고 잘생긴 ➔ 잘생긴 / 멋진",chunk:"😎 to look handsome",chunkKo:"멋지고 잘생겨 보이다",ex:"I think my friend's cousin is handsome.",exKo:"내 생각에 내 친구의 사촌은 참 잘생겼어요.",cb:"He looked <span class='wl'>handsome</span> at the <span class='wl'>ceremony</span>.",cbKo:"그는 기념식에서 아주 멋져 보였어요."},
+    {w:"illustrate",p:"[ˈɪləˌstreɪt]",syl:["il","lu","strate"],def:"v. to <span class='hl'>draw pictures for a book</span>",hint:"💡 책 내용에 어울리는 그림(삽화)을 그리다 ➔ 삽화를 그리다",chunk:"📚 to illustrate a story",chunkKo:"이야기책에 그림(삽화)을 넣다",ex:"My dream is to illustrate a famous book!",exKo:"내 꿈은 유명한 책에 멋진 그림을 그리는 거예요!",cb:"She will <span class='wl'>illustrate</span> a <span class='wl'>series</span> of children's books.",cbKo:"그녀는 어린이 책 시리즈에 삽화를 그릴 거예요."},
+    {w:"profession",p:"[prəˈfɛʃən]",syl:["pro","fes","sion"],def:"n. a type of job that <span class='hl'>needs special education</span>",hint:"💡 전문 공부가 필요한 일 ➔ 직업 / 전문직",chunk:"🩺 to choose a profession",chunkKo:"장래 직업을 선택하다",ex:"I hope to work in the medical profession.",exKo:"나는 자라서 의료 분야 직업에서 일하고 싶어요.",cb:"Drawing to <span class='wl'>illustrate</span> books is a great <span class='wl'>profession</span>.",cbKo:"책에 삽화를 그리는 일은 멋진 직업이에요."},
+    {w:"prompt",p:"[prɑmpt]",syl:["pr","ompt"],def:"adj. <span class='hl'>on time; punctual</span>",hint:"💡 제시간에 딱 맞추는 ➔ 즉각적인 / 시간을 잘 지키는",chunk:"⏰ a prompt start",chunkKo:"정각에 딱 맞춘 빠른 시작",ex:"Larry expects his students to be prompt.",exKo:"래리 선생님은 학생들이 시간을 꼭 지키기를 바라세요.",cb:"Thank you for your <span class='wl'>prompt</span> <span class='wl'>reply</span>.",cbKo:"빠르게 답장해 주셔서 고마워요."},
+    {w:"reply",p:"[rɪˈplaɪ]",syl:["re","ply"],def:"v. to <span class='hl'>respond; to answer</span>",hint:"💡 질문이나 편지에 대답을 보내다 ➔ 대답하다 / 답장하다",chunk:"✉️ to have a chance to reply",chunkKo:"답장할 기회를 얻다",ex:"She is replying to email.",exKo:"그녀는 이메일에 답장을 쓰고 있어요.",cb:"Please send a <span class='wl'>prompt</span> <span class='wl'>reply</span>.",cbKo:"빠른 답장을 보내주세요."},
+    {w:"series",p:"[ˈsɪriz]",syl:["se","ries"],def:"n. a set of things that <span class='hl'>happen one after the other</span>",hint:"💡 1권, 2권, 3권처럼 줄줄이 이어지는 것들 ➔ 시리즈 / 연속",chunk:"📖 a series of events",chunkKo:"연이어 일어난 사건들",ex:"My favorite series of books is about a wizard.",exKo:"내가 가장 좋아하는 책 시리즈는 마법사에 대한 이야기예요.",cb:"Our team won a <span class='wl'>series</span> of games in the <span class='wl'>tournament</span>.",cbKo:"우리 팀은 대회에서 연속으로 경기를 이겼어요."},
+    {w:"tournament",p:"[ˈtʊrnəmənt]",syl:["tour","na","ment"],def:"n. a <span class='hl'>sports competition</span>",hint:"💡 우승자를 가리는 스포츠 시합 대회 ➔ 토너먼트 / 대회",chunk:"🏆 to play in a tournament",chunkKo:"토너먼트 대회에 출전하다",ex:"I predict that Greg will win the tournament.",exKo:"나는 그렉이 이번 대회에서 우승할 거라고 예상해요.",cb:"Winning the <span class='wl'>tournament</span> brought strong <span class='wl'>emotion</span>.",cbKo:"대회에서 우승한 것은 벅찬 감정을 안겨주었어요."}
+  ],
+  "Week 13": [
+    {w:"advance",p:"[ədˈvæns]",syl:["ad","vance"],def:"v. to <span class='hl'>move forward</span>",hint:"💡 앞으로 나아가다 ➔ 전진하다 / 나아가다",chunk:"🚀 to advance towards",chunkKo:"~을 향해 앞으로 나아가다",ex:"The firefighters tried to stop the fire as it advanced.",exKo:"소방관들은 불길이 앞으로 번져오자 그것을 막으려 애썼어요.",cb:"The <span class='wl'>alarm</span> rang as the storm <span class='wl'>advanced</span>.",cbKo:"폭풍이 앞으로 다가오자 경보기가 울렸어요."},
+    {w:"alarm",p:"[əˈlɑrm]",syl:["a","larm"],def:"n. a <span class='hl'>device that makes a loud sound</span> as a warning",hint:"💡 위험을 알리려고 큰 소리가 나는 장치 ➔ 경보기 / 알람",chunk:"🚨 a smoke alarm",chunkKo:"연기(화재) 경보기",ex:"He is setting the house alarm.",exKo:"그는 집의 방범 경보기를 켜고 있어요.",cb:"The <span class='wl'>alarm</span> warns <span class='wl'>citizens</span> of a <span class='wl'>threat</span>.",cbKo:"경보기는 시민들에게 위험(위협)을 알려줘요."},
+    {w:"bet",p:"[bɛt]",syl:["b","et"],def:"v. to <span class='hl'>risk money</span> on the result of an event",hint:"💡 결과에 돈을 걸고 내기하다 ➔ 내기하다 / 장담하다",chunk:"🎲 to bet on something",chunkKo:"~에 내기를 걸다",ex:"Joe bet $10 that his team would win the soccer tournament.",exKo:"조는 축구 대회에서 자기 팀이 이길 거라고 10달러 내기를 걸었어요.",cb:"I <span class='wl'>bet</span> you will love this <span class='wl'>spice</span>.",cbKo:"네가 이 향신료를 좋아할 거라고 장담해."},
+    {w:"chat",p:"[tʃæt]",syl:["ch","at"],def:"v. to <span class='hl'>talk in a friendly way</span>",hint:"💡 친구와 편하고 다정하게 수다를 떨다 ➔ 수다 떨다 / 대화하다",chunk:"💬 to chat with someone",chunkKo:"누군가와 즐겁게 수다 떨다",ex:"They are chatting about school.",exKo:"그들은 학교생활에 대해 정답게 이야기를 나누고 있어요.",cb:"Good <span class='wl'>citizens</span> <span class='wl'>chat</span> kindly with neighbors.",cbKo:"좋은 시민들은 이웃과 다정하게 대화를 나눠요."},
+    {w:"citizen",p:"[ˈsɪtəzən]",syl:["cit","i","zen"],def:"n. a person who has the <span class='hl'>right to belong to a particular country</span>",hint:"💡 한 나라에 속해 살아가는 국민 ➔ 시민 / 국민",chunk:"🇰🇷 a good citizen",chunkKo:"법을 잘 지키는 모범 시민",ex:"The friends are citizens of various countries.",exKo:"그 친구들은 여러 다양한 나라의 시민(국민)들이에요.",cb:"Every <span class='wl'>citizen</span> must help stop the <span class='wl'>threat</span>.",cbKo:"모든 시민은 그 위협을 막기 위해 도와야 해요."},
+    {w:"combine",p:"[kəmˈbaɪn]",syl:["com","bine"],def:"v. to <span class='hl'>put two or more things together</span>",hint:"💡 두 개 이상의 것을 하나로 합치다 ➔ 결합하다 / 섞다",chunk:"🧪 to combine into one",chunkKo:"하나로 합치다",ex:"Diets are more effective when combined with exercise.",exKo:"식단 조절은 운동과 함께 결합할 때 훨씬 더 효과가 좋아요.",cb:"<span class='wl'>Combine</span> the <span class='wl'>spices</span> to make curry.",cbKo:"카레를 만들기 위해 향신료들을 하나로 섞으세요."},
+    {w:"exclaim",p:"[ɛkˈskleɪm]",syl:["ex","claim"],def:"v. to say something <span class='hl'>suddenly and loudly</span>",hint:"💡 깜짝 놀라거나 기뻐서 갑자기 큰 소리로 외치다 ➔ 외치다 / 소리치다",chunk:"😲 to suddenly exclaim",chunkKo:"갑자기 큰 소리로 외치다",ex:"\"I got the job!\" she exclaimed in joy.",exKo:"\"나 합격했어!\" 그녀가 기뻐하며 큰 소리로 외쳤어요.",cb:"We heard him <span class='wl'>exclaim</span> when the <span class='wl'>alarm</span> rang.",cbKo:"경보기가 울렸을 때 그가 소리치는 것을 들었어요."},
+    {w:"nor",p:"[nɔr]",syl:["n","or"],def:"conj. <span class='hl'>and not either</span>",hint:"💡 앞의 것도 아니고 '~도 또한 아니다' ➔ ~도 아니다",chunk:"⚖️ neither good nor bad",chunkKo:"좋지도 않고 나쁘지도 않은",ex:"The car accident wasn't her fault, nor the other driver's.",exKo:"그 차 사고는 그녀의 탓도 아니었고, 다른 운전자의 탓도 아니었어요.",cb:"He did not <span class='wl'>chat</span>, <span class='wl'>nor</span> did he smile.",cbKo:"그는 대화도 하지 않았고, 웃지도 않았어요."},
+    {w:"spice",p:"[spaɪs]",syl:["sp","ice"],def:"n. a part of a plant used to <span class='hl'>give food flavor</span>",hint:"💡 음식에 맛과 향을 내기 위해 넣는 양념 ➔ 향신료 / 양념",chunk:"🌿 herbs and spices",chunkKo:"허브와 각종 향신료",ex:"I use a lot of spices when I cook.",exKo:"나는 요리할 때 맛을 내려고 향신료를 많이 넣어요.",cb:"Cooks <span class='wl'>combine</span> herbs and <span class='wl'>spices</span>.",cbKo:"요리사들은 허브와 향신료를 섞어서 써요."},
+    {w:"threat",p:"[θrɛt]",syl:["thr","eat"],def:"n. the <span class='hl'>possibility that something very bad</span> will happen",hint:"💡 아주 나쁘고 위험한 일이 일어날 가능성 ➔ 위협 / 위험",chunk:"⚠️ to make a threat",chunkKo:"겁을 주며 위협하다",ex:"Hurricanes are a serious threat in some countries.",exKo:"태풍은 어떤 나라들에서는 아주 심각한 위협이에요.",cb:"The <span class='wl'>advancing</span> fire is a big <span class='wl'>threat</span>.",cbKo:"앞으로 다가오는 불길은 큰 위협이에요."}
+  ],
+  "Week 14": [
+    {w:"amuse",p:"[əˈmjuz]",syl:["a","muse"],def:"v. to <span class='hl'>make someone laugh or smile</span>",hint:"💡 누군가를 웃게 만들고 재미있게 해주다 ➔ 즐겁게 하다 / 웃기다",chunk:"😄 to amuse greatly",chunkKo:"아주 크게 즐겁게 해주다",ex:"Their favorite TV show always amuses them.",exKo:"그들이 가장 좋아하는 TV 프로그램은 언제나 그들을 웃게 해줘요.",cb:"Funny <span class='wl'>motions</span> <span class='wl'>amuse</span> the children.",cbKo:"우스꽝스러운 몸동작이 아이들을 즐겁게 해줘요."},
+    {w:"arrow",p:"[ˈæroʊ]",syl:["ar","row"],def:"n. a weapon in the form of a <span class='hl'>thin straight stick</span> with sharp point",hint:"💡 활(bow)로 쏘는 끝이 뾰족한 막대기 ➔ 화살",chunk:"🏹 as straight as an arrow",chunkKo:"화살처럼 아주 곧고 바른",ex:"He will shoot the arrow using a bow.",exKo:"그는 활을 사용해서 화살을 쏠 거예요.",cb:"See the fast <span class='wl'>motion</span> of the <span class='wl'>arrow</span>.",cbKo:"날아가는 화살의 빠른 움직임을 보세요."},
+    {w:"chore",p:"[tʃɔr]",syl:["ch","ore"],def:"n. a <span class='hl'>small task</span>, often one you don't want to do",hint:"💡 청소나 설거지처럼 매일 해야 하는 일 ➔ 집안일 / 허드렛일",chunk:"🧹 a daily chore",chunkKo:"매일 해야 하는 집안일",ex:"The family is doing the household chores together.",exKo:"온 가족이 함께 집안일을 하고 있어요.",cb:"Doing <span class='wl'>chores</span> helps our <span class='wl'>community</span>.",cbKo:"집안일을 함께 하는 것은 우리 공동체를 도와요."},
+    {w:"community",p:"[kəˈmjunəti]",syl:["com","mu","ni","ty"],def:"n. a group of people who <span class='hl'>live in the same area</span>",hint:"💡 같은 동네에 모여 살며 돕는 사람들 ➔ 지역 사회 / 공동체",chunk:"🏘️ a small community",chunkKo:"작은 마을 공동체",ex:"The local food festival brings the community together.",exKo:"동네 음식 축제가 마을 사람들을 하나로 모이게 해줘요.",cb:"Our <span class='wl'>community</span> <span class='wl'>donates</span> food to help others.",cbKo:"우리 마을 공동체는 이웃을 돕기 위해 음식을 기부해요."},
+    {w:"crazy",p:"[ˈkreɪzi]",syl:["cra","zy"],def:"adj. <span class='hl'>strange or foolish</span>",hint:"💡 너무 이상하거나 말도 안 되게 어리석은 ➔ 말도 안 되는 / 미친",chunk:"🤪 to drive someone crazy",chunkKo:"누군가를 정신없게 만들다",ex:"It's crazy to text while driving.",exKo:"운전하면서 문자를 보내는 것은 정말 위험하고 어리석은 짓이에요.",cb:"Too many <span class='wl'>chores</span> drive me <span class='wl'>crazy</span>!",cbKo:"집안일이 너무 많아서 정신이 하나도 없어요!"},
+    {w:"donate",p:"[ˈdoʊˌneɪt]",syl:["do","nate"],def:"v. to give money, food, or clothes <span class='hl'>to help others</span>",hint:"💡 어려운 사람을 돕기 위해 돈이나 물건을 나누어 주다 ➔ 기부하다",chunk:"🎁 to donate money",chunkKo:"성금(돈)을 기부하다",ex:"She is donating clothes to help those in need.",exKo:"그녀는 도움이 필요한 이웃을 위해 옷을 기부하고 있어요.",cb:"We <span class='wl'>seek</span> people who will <span class='wl'>donate</span> books.",cbKo:"우리는 책을 기부해 줄 사람들을 찾고 있어요."},
+    {w:"file",p:"[faɪl]",syl:["fi","le"],def:"n. a set of papers or records that <span class='hl'>contain information</span>",hint:"💡 중요한 서류나 컴퓨터 문서를 모아둔 것 ➔ 파일 / 서류철",chunk:"📁 a computer file",chunkKo:"컴퓨터 문서 파일",ex:"The company has files on all its employees.",exKo:"그 회사는 모든 직원에 대한 기록 서류철을 가지고 있어요.",cb:"I <span class='wl'>seek</span> an important <span class='wl'>file</span> on my computer.",cbKo:"나는 컴퓨터에서 중요한 파일을 찾고 있어요."},
+    {w:"motion",p:"[ˈmoʊʃən]",syl:["mo","tion"],def:"n. a <span class='hl'>movement</span>",hint:"💡 몸이나 물체가 흔들리거나 움직이는 것 ➔ 움직임 / 동작",chunk:"🌊 a strange motion",chunkKo:"이상한 움직임",ex:"The motion of the ship made her feel sick.",exKo:"배가 흔들리는 움직임 때문에 그녀는 뱃멀미가 났어요.",cb:"The <span class='wl'>motion</span> of the <span class='wl'>arrow</span> was very fast.",cbKo:"화살의 움직임은 무척 빨랐어요."},
+    {w:"seek",p:"[sik]",syl:["s","ee","k"],def:"v. to <span class='hl'>look for</span>",hint:"💡 필요한 것을 열심히 찾아다니다(look for) ➔ 찾다 / 구하다",chunk:"🧭 to actively seek",chunkKo:"적극적으로 찾아 나서다",ex:"She is seeking the right path to take.",exKo:"그녀는 앞으로 나아갈 올바른 길을 찾고 있어요.",cb:"Scientists <span class='wl'>seek</span> better ways to use <span class='wl'>solar</span> power.",cbKo:"과학자들은 태양 에너지를 쓸 더 좋은 방법을 찾고 있어요."},
+    {w:"solar",p:"[ˈsoʊlər]",syl:["so","lar"],def:"adj. of or relating to the <span class='hl'>sun</span>",hint:"💡 하늘에 떠 있는 해(sun)와 관련된 ➔ 태양의 / 햇빛의",chunk:"☀️ solar energy",chunkKo:"태양열(태양광) 에너지",ex:"The house has solar panels on the roof.",exKo:"그 집은 지붕 위에 햇빛을 모으는 태양광 패널이 있어요.",cb:"Our <span class='wl'>community</span> uses clean <span class='wl'>solar</span> energy.",cbKo:"우리 마을은 깨끗한 태양 에너지를 사용해요."}
+  ],
+  "Week 15": [
+    {w:"anger",p:"[ˈæŋgər]",syl:["an","ger"],def:"n. a <span class='hl'>strong feeling</span> that makes you <span class='hl'>upset</span>",hint:"💡 너무 화가 나고 짜증이 치밀어 오르는 감정 ➔ 화 / 분노",chunk:"😡 in anger",chunkKo:"화가 머리끝까지 나서",ex:"Computer problems fill Rob with anger.",exKo:"컴퓨터가 자꾸 고장 나서 롭은 화가 치밀어 올랐어요.",cb:"The <span class='wl'>boss</span> tried to hide his <span class='wl'>anger</span>.",cbKo:"사장님은 화가 난 것을 참으려고 노력했어요."},
+    {w:"appointment",p:"[əˈpɔɪntmənt]",syl:["ap","point","ment"],def:"n. a plan to be somewhere <span class='hl'>at a certain time</span>",hint:"💡 병원 등에서 몇 시에 만나기로 정한 약속 ➔ 예약 / 약속",chunk:"❌ to cancel an appointment",chunkKo:"만나기로 한 예약을 취소하다",ex:"I have a doctor's appointment next week.",exKo:"나는 다음 주에 병원 진료 예약이 있어요.",cb:"I have an <span class='wl'>official</span> <span class='wl'>appointment</span> with my <span class='wl'>boss</span>.",cbKo:"나는 사장님과 공식적인 면담 약속이 있어요."},
+    {w:"boss",p:"[bɔs]",syl:["b","oss"],def:"n. the <span class='hl'>person for whom you work</span>",hint:"💡 회사에서 일하는 사람들을 이끄는 대장 ➔ 사장님 / 상사",chunk:"👑 an incredible boss",chunkKo:"정말 멋진 사장님(상사)",ex:"Kara is the boss at a small company.",exKo:"카라는 작은 회사를 이끄는 사장님이에요.",cb:"The <span class='wl'>boss</span> knows the secret <span class='wl'>code</span>.",cbKo:"사장님은 비밀 암호를 알고 계세요."},
+    {w:"classical",p:"[ˈklæsɪkəl]",syl:["clas","si","cal"],def:"adj. <span class='hl'>traditional and of lasting value</span>",hint:"💡 옛날부터 전해 내려오며 사랑받는 전통적인 ➔ 클래식의 / 고전적인",chunk:"🎹 classical music",chunkKo:"클래식(고전) 음악",ex:"Gina is learning classical ballet.",exKo:"지나는 전통 클래식 발레를 배우고 있어요.",cb:"<span class='wl'>Classical</span> music makes my <span class='wl'>anger</span> go away.",cbKo:"클래식 음악을 들으면 내 화가 스르륵 사라져요."},
+    {w:"code",p:"[koʊd]",syl:["co","de"],def:"n. a <span class='hl'>system of words, letters, or signs</span>",hint:"💡 비밀을 지킬 때 쓰는 숫자나 글자 조합 ➔ 암호 / 코드",chunk:"🕵️ a secret code",chunkKo:"비밀 암호",ex:"You need a code to set the alarm.",exKo:"경보기를 켜려면 비밀번호(코드)를 입력해야 해요.",cb:"Enter the <span class='wl'>official</span> <span class='wl'>code</span> on the door.",cbKo:"문에 공식 비밀번호를 입력하세요."},
+    {w:"mill",p:"[mɪl]",syl:["m","ill"],def:"n. a building where <span class='hl'>grain is made into flour</span>",hint:"💡 곡식을 갈아서 고운 가루로 만드는 곳 ➔ 방앗간 / 제분소",chunk:"⚙️ to operate a mill",chunkKo:"방앗간 기계를 돌리다",ex:"At the old mill, grains are crushed to make flour.",exKo:"오래된 방앗간에서는 밀가루를 만들기 위해 곡식을 빻아요.",cb:"The <span class='wl'>mill</span> makes <span class='wl'>smooth</span> white flour.",cbKo:"방앗간에서 보드랍고 고운 흰 밀가루를 만들어요."},
+    {w:"mount",p:"[maʊnt]",syl:["m","ount"],def:"n. a <span class='hl'>mountain</span>",hint:"💡 높은 산(mountain)의 이름 앞에 붙이는 말 ➔ ~산",chunk:"⛰️ Mount Fuji",chunkKo:"후지산",ex:"Mount Everest is a difficult mountain to climb.",exKo:"에베레스트산은 올라가기 무척 힘든 산이에요.",cb:"There is a high <span class='wl'>mount</span> in the <span class='wl'>northern</span> area.",cbKo:"북쪽 지역에는 높은 산이 하나 있어요."},
+    {w:"northern",p:"[ˈnɔrðərn]",syl:["north","ern"],def:"adj. <span class='hl'>toward the north</span>",hint:"💡 나침반의 북쪽(north) 방향에 있는 ➔ 북쪽의 / 북부의",chunk:"🌍 northern Europe",chunkKo:"북유럽 지역",ex:"He will go in a northern direction.",exKo:"그는 북쪽 방향으로 여행을 갈 거예요.",cb:"Cold winds blow from the <span class='wl'>northern</span> <span class='wl'>mount</span>.",cbKo:"북쪽 산에서 차가운 바람이 불어와요."},
+    {w:"official",p:"[əˈfɪʃəl]",syl:["of","fi","cial"],def:"adj. <span class='hl'>approved by someone important</span>",hint:"💡 나라나 대표가 정식으로 인정한 ➔ 공식적인 / 정식의",chunk:"📜 an official decision",chunkKo:"공식적인 결정",ex:"A wedding is an official ceremony.",exKo:"결혼식은 많은 사람 앞에서 하는 공식적인 행사예요.",cb:"The <span class='wl'>boss</span> made an <span class='wl'>official</span> plan.",cbKo:"사장님이 공식적인 계획을 발표하셨어요."},
+    {w:"smooth",p:"[smuð]",syl:["smo","oth"],def:"adj. having an <span class='hl'>even surface</span> with no rough parts",hint:"💡 울퉁불퉁한 곳 없이 반들반들한 ➔ 매끄러운 / 부드러운",chunk:"🪨 clean and smooth",chunkKo:"깨끗하고 매끄러운",ex:"We found smooth stones at the beach.",exKo:"우리는 바닷가에서 반들반들하고 매끄러운 조약돌을 찾았어요.",cb:"The road near the <span class='wl'>mill</span> is flat and <span class='wl'>smooth</span>.",cbKo:"방앗간 근처 도로는 평평하고 매끄러워요."}
+  ],
+  "Week 16": [
+    {w:"announcement",p:"[əˈnaʊnsmənt]",syl:["an","nounce","ment"],def:"n. an <span class='hl'>official statement</span>",hint:"💡 여러 사람에게 중요하게 알리는 방송 ➔ 발표 / 안내 방송",chunk:"📢 to make an announcement",chunkKo:"중요한 발표를 하다",ex:"According to the announcement, my train will be late.",exKo:"안내 방송에 따르면 내가 탈 기차가 늦게 도착한대요.",cb:"The <span class='wl'>organization</span> made a big <span class='wl'>announcement</span>.",cbKo:"그 단체에서 중대한 발표를 했어요."},
+    {w:"brand",p:"[brænd]",syl:["br","and"],def:"n. a type of product <span class='hl'>made by a company</span>",hint:"💡 회사마다 자기 물건에 붙이는 상표 이름 ➔ 브랜드 / 상표",chunk:"⭐ a famous brand",chunkKo:"유명한 상표(브랜드)",ex:"The clerk recommends this brand of lotion.",exKo:"가게 직원이 이 브랜드의 로션을 추천해 주었어요.",cb:"We <span class='wl'>sort</span> the shoes by their <span class='wl'>brand</span>.",cbKo:"우리는 신발들을 상표별로 분류해요."},
+    {w:"column",p:"[ˈkɑləm]",syl:["col","umn"],def:"n. a <span class='hl'>tall stone</span> with a narrow shape",hint:"💡 건물을 받쳐주는 높고 긴 돌기둥 ➔ 기둥",chunk:"🏛️ a huge column",chunkKo:"거대한 돌기둥",ex:"The building has gray columns.",exKo:"그 건물에는 튼튼한 회색 기둥들이 세워져 있어요.",cb:"A <span class='wl'>ray</span> of light shone on the stone <span class='wl'>column</span>.",cbKo:"한 줄기 빛이 돌기둥 위를 비추었어요."},
+    {w:"compose",p:"[kəmˈpoʊz]",syl:["com","pose"],def:"v. to <span class='hl'>produce music</span>, poetry, or formal writing",hint:"💡 아름다운 음악을 만들거나 글을 쓰다 ➔ 작곡하다 / 글을 쓰다",chunk:"🎵 to compose a letter",chunkKo:"정성 들여 편지를 쓰다",ex:"Brian composes classical music.",exKo:"브라이언은 아름다운 클래식 음악을 작곡해요.",cb:"The <span class='wl'>critic</span> loved the song she <span class='wl'>composed</span>.",cbKo:"평론가는 그녀가 작곡한 노래를 무척 좋아했어요."},
+    {w:"critic",p:"[ˈkrɪtɪk]",syl:["crit","ic"],def:"n. someone who <span class='hl'>writes opinions</span> about things",hint:"💡 영화나 음식이 좋은지 평가하는 전문가 ➔ 평론가 / 비평가",chunk:"🎬 a movie critic",chunkKo:"영화 평론가",ex:"The restaurant critic did not enjoy her meal.",exKo:"그 식당 평론가는 음식이 별로 마음에 들지 않았어요.",cb:"The <span class='wl'>critic</span> used <span class='wl'>logic</span> to explain his idea.",cbKo:"그 비평가는 자신의 생각을 설명하기 위해 논리를 사용했어요."},
+    {w:"logic",p:"[ˈlɑdʒɪk]",syl:["lo","gic"],def:"n. a way of thinking based on <span class='hl'>good judgment</span>",hint:"💡 이치에 맞게 차근차근 올바르게 생각하는 힘 ➔ 논리 / 이치",chunk:"🧠 to see the logic of",chunkKo:"~의 논리(이치)를 이해하다",ex:"You must use logic to finish this puzzle.",exKo:"이 퍼즐을 끝까지 풀려면 논리적으로 생각해야 해요.",cb:"Use <span class='wl'>logic</span> when you <span class='wl'>sort</span> these cards.",cbKo:"이 카드들을 분류할 때 논리를 사용해 보세요."},
+    {w:"organization",p:"[ˌɔrgənəˈzeɪʃən]",syl:["or","ga","ni","za","tion"],def:"n. an <span class='hl'>official group</span> of people",hint:"💡 같은 목표를 가지고 함께 일하는 큰 모임 ➔ 단체 / 조직",chunk:"🌐 an international organization",chunkKo:"국제기구(단체)",ex:"Everyone in the organization has a role.",exKo:"그 단체에 속한 모든 사람들은 각자 맡은 역할이 있어요.",cb:"Our <span class='wl'>organization</span> helped people <span class='wl'>settle</span> in.",cbKo:"우리 단체는 사람들이 잘 자리 잡도록 도와주었어요."},
+    {w:"ray",p:"[reɪ]",syl:["r","ay"],def:"n. a <span class='hl'>narrow line of light</span>",hint:"💡 길게 뻗어 들어오는 한 줄기 빛 ➔ 빛줄기 / 광선",chunk:"✨ a ray of hope",chunkKo:"한 줄기 희망의 빛",ex:"The sun's rays make my room bright.",exKo:"따뜻한 햇살이 내 방을 환하게 비춰줘요.",cb:"A warm <span class='wl'>ray</span> of sun made the cat <span class='wl'>settle</span> down.",cbKo:"따뜻한 햇살 한 줄기에 고양이가 편안히 자리를 잡았어요."},
+    {w:"settle",p:"[ˈsɛtəl]",syl:["set","tle"],def:"v. to <span class='hl'>relax into</span> a comfortable position",hint:"💡 편안한 자세로 자리를 잡거나 정착하다 ➔ 자리 잡다 / 정착하다",chunk:"🏡 to settle down",chunkKo:"편안히 자리를 잡다",ex:"Paul settled in front of the TV.",exKo:"폴은 TV 앞에 편안하게 자리를 잡고 앉았어요.",cb:"Let us <span class='wl'>settle</span> down and listen to the <span class='wl'>announcement</span>.",cbKo:"자리에 편히 앉아서 안내 방송을 들어봅시다."},
+    {w:"sort",p:"[sɔrt]",syl:["s","ort"],def:"v. to <span class='hl'>arrange</span>",hint:"💡 섞여 있는 물건들을 종류별로 나누어 정리하다 ➔ 분류하다",chunk:"📦 to sort into piles",chunkKo:"끼리끼리 나누어 분류하다",ex:"They are sorting items that were donated.",exKo:"그들은 기부받은 물건들을 종류별로 분류하고 있어요.",cb:"Please <span class='wl'>sort</span> the books with <span class='wl'>logic</span>.",cbKo:"책들을 규칙에 맞게 정리해 주세요."}
+  ],
+  "Week 17": [
+    {w:"annoy",p:"[əˈnɔɪ]",syl:["an","noy"],def:"v. to <span class='hl'>bother</span>",hint:"💡 귀찮게 굴어서 짜증 나게 만들다(bother) ➔ 짜증 나게 하다",chunk:"😣 to begin to annoy",chunkKo:"슬슬 짜증 나게 만들다",ex:"The man annoyed everyone during the movie.",exKo:"그 남자는 영화를 보는 내내 사람들을 짜증 나게 했어요.",cb:"Flies <span class='wl'>annoy</span> me, so I <span class='wl'>shut</span> the window.",cbKo:"파리들이 나를 귀찮게 해서 창문을 닫았어요."},
+    {w:"appearance",p:"[əˈpɪrəns]",syl:["ap","pear","ance"],def:"n. the <span class='hl'>way something looks</span>",hint:"💡 겉으로 보이는 모습이나 생김새(looks) ➔ 외모 / 겉모습",chunk:"🪞 to judge by appearance",chunkKo:"겉모습만 보고 판단하다",ex:"Kevin thinks he has a handsome appearance.",exKo:"케빈은 자신이 잘생긴 외모를 가졌다고 생각해요.",cb:"My <span class='wl'>buddy</span> has a neat <span class='wl'>appearance</span>.",cbKo:"내 단짝 친구는 단정한 겉모습을 가지고 있어요."},
+    {w:"buddy",p:"[ˈbʌdi]",syl:["bud","dy"],def:"n. a <span class='hl'>close friend</span>",hint:"💡 아주 친한 단짝 친구(close friend) ➔ 단짝 친구 / 친구",chunk:"🤝 a buddy of mine",chunkKo:"나의 친한 단짝 친구",ex:"We've been buddies since elementary school.",exKo:"우리는 초등학교 때부터 계속 단짝 친구였어요.",cb:"I shared a <span class='wl'>slice</span> of cake with my <span class='wl'>buddy</span>.",cbKo:"나는 단짝 친구와 케이크 한 조각을 나누어 먹었어요."},
+    {w:"context",p:"[ˈkɑntɛkst]",syl:["con","text"],def:"n. the <span class='hl'>situation</span> within which something exists",hint:"💡 어떤 일이나 글의 앞뒤 상황(맥락) ➔ 문맥 / 전후 상황",chunk:"📖 a business context",chunkKo:"업무 상황",ex:"Context helps you understand the meaning of a word.",exKo:"앞뒤 문맥을 보면 단어의 뜻을 이해하는 데 도움이 돼요.",cb:"Look at the <span class='wl'>context</span> to read the story <span class='wl'>successfully</span>.",cbKo:"이야기를 성공적으로 이해하려면 앞뒤 문맥을 살펴보세요."},
+    {w:"contrast",p:"[ˈkɑntræst]",syl:["con","trast"],def:"n. a <span class='hl'>difference</span> between things",hint:"💡 두 가지가 서로 완전히 다른 차이점(difference) ➔ 대조 / 차이",chunk:"🌗 a clear contrast",chunkKo:"뚜렷한 차이(대조)",ex:"There's a big contrast between the modern and old buildings.",exKo:"새 건물과 옛날 건물 사이에는 아주 큰 차이가 있어요.",cb:"There is a big <span class='wl'>contrast</span> in their <span class='wl'>appearance</span>.",cbKo:"그들의 겉모습에는 아주 뚜렷한 차이가 있어요."},
+    {w:"represent",p:"[ˌrɛprɪˈzɛnt]",syl:["rep","re","sent"],def:"v. to <span class='hl'>speak or act in someone's place</span>",hint:"💡 팀이나 회사를 대신해서 대표로 나서다 ➔ 대표하다 / 나타내다",chunk:"🏅 to represent a company",chunkKo:"회사를 대표하다",ex:"Evan represented his department at the meeting.",exKo:"에반은 회의에서 자기 부서를 대표하여 참석했어요.",cb:"My <span class='wl'>buddy</span> will <span class='wl'>represent</span> our class.",cbKo:"내 단짝 친구가 우리 반을 대표할 거예요."},
+    {w:"rid",p:"[rɪd]",syl:["r","id"],def:"v. to <span class='hl'>remove</span>",hint:"💡 더럽거나 싫은 것을 치워서 없애버리다(remove) ➔ 없애다 / 제거하다",chunk:"🧹 to get rid of",chunkKo:"~을 완전히 없애다",ex:"Wash vegetables first to rid them of bugs and dirt.",exKo:"벌레와 흙을 없애기 위해 채소를 먼저 깨끗이 씻으세요.",cb:"We <span class='wl'>successfully</span> got <span class='wl'>rid</span> of the trash.",cbKo:"우리는 성공적으로 쓰레기를 전부 치웠어요."},
+    {w:"shut",p:"[ʃʌt]",syl:["sh","ut"],def:"v. to <span class='hl'>close</span>",hint:"💡 문이나 창문을 탁 닫다(close) ➔ 닫다",chunk:"🚪 to tightly shut",chunkKo:"빈틈없이 꽉 닫다",ex:"He quickly shut the door.",exKo:"그는 재빨리 문을 닫았어요.",cb:"Please <span class='wl'>shut</span> the door so noises don't <span class='wl'>annoy</span> us.",cbKo:"소음이 우리를 짜증 나게 하지 않도록 문을 닫아주세요."},
+    {w:"slice",p:"[slaɪs]",syl:["sl","ice"],def:"n. a <span class='hl'>piece of food cut</span> from a larger piece",hint:"💡 피자나 케이크를 얇게 자른 한 조각 ➔ (얇게 썬) 한 조각",chunk:"🍰 a slice of cake",chunkKo:"케이크 한 조각",ex:"How many slices of pizza do you want?",exKo:"피자 몇 조각을 먹고 싶니?",cb:"He cut a <span class='wl'>slice</span> of bread <span class='wl'>successfully</span>.",cbKo:"그는 빵 한 조각을 성공적으로 잘랐어요."},
+    {w:"successfully",p:"[səkˈsɛsfəli]",syl:["suc","cess","ful","ly"],def:"adv. <span class='hl'>with success</span>",hint:"💡 실패하지 않고 멋지게 성공하여 ➔ 성공적으로",chunk:"🎉 to do something successfully",chunkKo:"무언가를 성공적으로 해내다",ex:"He jumped successfully over the bar.",exKo:"그는 막대기 위로 성공적으로 높이 뛰어넘었어요.",cb:"She <span class='wl'>represented</span> the team <span class='wl'>successfully</span>.",cbKo:"그녀는 팀을 성공적으로 대표했어요."}
+  ],
+  "Week 18": [
+    {w:"apart",p:"[əˈpɑrt]",syl:["a","part"],def:"adv. <span class='hl'>separated</span> by distance or time",hint:"💡 서로 붙어 있지 않고 멀리 떨어져(separated) ➔ 떨어져 / 따로",chunk:"↔️ wide apart",chunkKo:"간격이 넓게 멀리 떨어져",ex:"The angry couple sat far apart from each other.",exKo:"화가 난 두 사람은 서로 멀리 떨어져서 앉았어요.",cb:"The two <span class='wl'>bushes</span> grew far <span class='wl'>apart</span> on the <span class='wl'>shore</span>.",cbKo:"두 덤불이 바닷가에서 서로 멀리 떨어져 자랐어요."},
+    {w:"apology",p:"[əˈpɑlədʒi]",syl:["a","pol","o","gy"],def:"n. the act of <span class='hl'>saying sorry</span>",hint:"💡 잘못했을 때 미안하다고 말하는 것(saying sorry) ➔ 사과",chunk:"💌 a written apology",chunkKo:"글로 적은 사과문",ex:"She offered her dad an apology for coming home late.",exKo:"그녀는 집에 늦게 들어온 것에 대해 아빠에게 사과를 드렸어요.",cb:"He made an <span class='wl'>apology</span> for his <span class='wl'>stupid</span> mistake.",cbKo:"그는 자신의 어리석은 실수에 대해 사과했어요."},
+    {w:"bush",p:"[bʊʃ]",syl:["b","ush"],def:"n. a <span class='hl'>large plant</span>",hint:"💡 가지가 풍성하게 뭉쳐 자라는 수풀 나무 ➔ 덤불 / 관목",chunk:"🌿 to run behind a bush",chunkKo:"수풀(덤불) 뒤로 숨다",ex:"Maria has a large rose bush in her yard.",exKo:"마리아네 집 마당에는 커다란 장미 덤불이 있어요.",cb:"We <span class='wl'>released</span> the rabbit near the green <span class='wl'>bush</span>.",cbKo:"우리는 초록 덤불 근처에 토끼를 놓아주었어요."},
+    {w:"constantly",p:"[ˈkɑnstəntli]",syl:["con","stant","ly"],def:"adv. <span class='hl'>all the time</span>",hint:"💡 멈추지 않고 내내 계속해서(all the time) ➔ 끊임없이 / 늘",chunk:"🔁 to constantly annoy",chunkKo:"끊임없이 계속 귀찮게 굴다",ex:"In this region, it rains constantly in winter.",exKo:"이 지역에서는 겨울에 비가 끊임없이 계속 내려요.",cb:"Waves hit the <span class='wl'>shore</span> <span class='wl'>constantly</span> without a <span class='wl'>pause</span>.",cbKo:"파도가 멈춤 없이 끊임없이 해안가를 쳐요."},
+    {w:"inspire",p:"[ɪnˈspaɪr]",syl:["in","spire"],def:"v. to make someone <span class='hl'>feel that they want to do</span> something",hint:"💡 마음속에 멋진 생각이나 해보고 싶은 의욕을 불어넣다 ➔ 영감을 주다",chunk:"✨ to inspire a poet",chunkKo:"시인에게 멋진 영감을 주다",ex:"The view inspired James to take photos.",exKo:"그 아름다운 경치는 제임스가 사진을 찍고 싶게 영감을 주었어요.",cb:"The pretty <span class='wl'>shore</span> will <span class='wl'>inspire</span> the artist.",cbKo:"아름다운 바닷가 풍경이 화가에게 영감을 줄 거예요."},
+    {w:"pause",p:"[pɔz]",syl:["pau","se"],def:"v. to <span class='hl'>stop for a short while</span>",hint:"💡 하던 일을 잠깐 동안 멈추다(stop) ➔ 잠시 멈추다 / 일시 정지하다",chunk:"⏸️ to pause for a moment",chunkKo:"잠시 동안 멈추다",ex:"Please pause the movie.",exKo:"영화를 잠깐만 일시 정지해 주세요.",cb:"Let's <span class='wl'>pause</span> here on the sandy <span class='wl'>shore</span>.",cbKo:"모래사장 바닷가에서 잠깐 멈추어 쉬어 갑시다."},
+    {w:"release",p:"[rɪˈlis]",syl:["re","lease"],def:"v. to <span class='hl'>let go</span>",hint:"💡 잡혀 있던 것을 자유롭게 놓아주다(let go) ➔ 풀어주다 / 방출하다",chunk:"🕊️ to release into the wild",chunkKo:"야생으로 풀어주다",ex:"He is releasing the fish into the water.",exKo:"그는 잡았던 물고기를 다시 물속으로 놓아주고 있어요.",cb:"Lincoln helped <span class='wl'>release</span> the <span class='wl'>slaves</span>.",cbKo:"링컨은 노예들을 풀어주는 것을 도왔어요."},
+    {w:"shore",p:"[ʃɔr]",syl:["sh","ore"],def:"n. the <span class='hl'>land at the edge</span> of the sea or a lake",hint:"💡 바다나 호수 바로 옆에 맞닿은 땅 ➔ 물가 / 해안(바닷가)",chunk:"🏖️ a sandy shore",chunkKo:"모래가 펼쳐진 바닷가",ex:"They settled on the shore for a picnic.",exKo:"그들은 소풍을 즐기려고 바닷가에 자리를 잡았어요.",cb:"We walked along the <span class='wl'>shore</span> to <span class='wl'>release</span> the turtle.",cbKo:"우리는 거북이를 놓아주기 위해 바닷가를 따라 걸었어요."},
+    {w:"slave",p:"[sleɪv]",syl:["sl","ave"],def:"n. someone who has to <span class='hl'>work without pay</span>",hint:"💡 자유를 빼앗기고 돈도 못 받으며 일해야 했던 사람 ➔ 노예",chunk:"🗽 to free a slave",chunkKo:"노예를 자유롭게 해방하다",ex:"At the museum we saw a painting of slaves.",exKo:"박물관에서 우리는 옛날 노예들의 모습이 담긴 그림을 보았어요.",cb:"The story of the <span class='wl'>slave</span> will <span class='wl'>inspire</span> people.",cbKo:"그 노예의 이야기는 사람들에게 큰 감동을 줄 거예요."},
+    {w:"stupid",p:"[ˈstupɪd]",syl:["stu","pid"],def:"adj. <span class='hl'>not smart</span>",hint:"💡 똑똑하지 못하고 생각이 짧은(not smart) ➔ 어리석은 / 바보 같은",chunk:"🤦 to feel really stupid",chunkKo:"자신이 정말 바보 같다고 느끼다",ex:"He seems too stupid to be a real doctor.",exKo:"그는 진짜 의사라고 하기엔 너무 어리석어 보여요.",cb:"Fighting <span class='wl'>constantly</span> is a <span class='wl'>stupid</span> thing to do.",cbKo:"끊임없이 싸우는 것은 어리석은 행동이에요."}
+  ],
+  "Week 19": [
+    {w:"consider",p:"[kənˈsɪdər]",syl:["con","sid","er"],def:"v. to <span class='hl'>think about</span> something <span class='hl'>carefully</span>",hint:"💡 깊이 있게 곰곰이 잘 생각하다 ➔ 고려하다 / 깊이 생각하다",chunk:"🤔 to carefully consider",chunkKo:"신중하게 깊이 생각하다",ex:"She is considering changing careers.",exKo:"그녀는 직업을 바꾸는 것에 대해 진지하게 고민하고 있어요.",cb:"The <span class='wl'>judge</span> will <span class='wl'>consider</span> the <span class='wl'>truth</span>.",cbKo:"판사님은 진실을 깊이 고려할 거예요."},
+    {w:"convince",p:"[kənˈvɪns]",syl:["con","vince"],def:"v. to <span class='hl'>make someone believe</span> you",hint:"💡 내 말이 맞다고 상대방이 믿게 만들다 ➔ 설득하다 / 확신시키다",chunk:"🗣️ to need to convince",chunkKo:"설득할 필요가 있다",ex:"Jason attempted to convince them to give him the job.",exKo:"제이슨은 자신에게 그 일자리를 달라고 그들을 설득하려 했어요.",cb:"The <span class='wl'>lawyer</span> tried to <span class='wl'>convince</span> the <span class='wl'>judge</span>.",cbKo:"변호사는 판사님을 설득하려고 노력했어요."},
+    {w:"guard",p:"[gɑrd]",syl:["gu","ard"],def:"n. a person whose job is to <span class='hl'>protect someone or something</span>",hint:"💡 은행이나 건물을 안전하게 지키는 사람(protect) ➔ 경비원 / 경호원",chunk:"🛡️ an armed guard",chunkKo:"무기를 갖춘 경비원",ex:"The guard is standing outside the bank.",exKo:"경비원이 은행 밖에서 건물을 지키며 서 있어요.",cb:"The <span class='wl'>guard</span> caught the <span class='wl'>thief</span>.",cbKo:"경비원이 도둑을 붙잡았어요."},
+    {w:"judge",p:"[dʒʌdʒ]",syl:["jud","ge"],def:"n. a person who <span class='hl'>makes decisions (in court)</span>",hint:"💡 법정(court)에서 누가 맞고 틀린지 판결을 내리는 분 ➔ 판사 / 심판",chunk:"⚖️ a good judge of something",chunkKo:"무언가를 잘 판단하는 사람",ex:"The judge heard the argument and made his decision.",exKo:"판사님은 양쪽의 주장을 다 듣고 나서 판결을 내렸어요.",cb:"The <span class='wl'>judge</span> knows the <span class='wl'>law</span> very well.",cbKo:"판사님은 법을 아주 잘 알고 계세요."},
+    {w:"law",p:"[lɔ]",syl:["l","aw"],def:"n. a <span class='hl'>rule for a society</span>",hint:"💡 모든 국민이 반드시 지켜야 하는 나라의 규칙 ➔ 법 / 법률",chunk:"🏛️ in a court of law",chunkKo:"법정에서",ex:"Smoking in public places is against the law in some cities.",exKo:"어떤 도시에서는 공공장소에서 담배를 피우는 것이 법에 어긋나요.",cb:"A <span class='wl'>thief</span> breaks the <span class='wl'>law</span>.",cbKo:"도둑은 나라의 법을 어기는 사람이에요."},
+    {w:"lawyer",p:"[ˈlɔjər]",syl:["law","yer"],def:"n. a person who can <span class='hl'>advise people about the law</span>",hint:"💡 법(law)에 대해 잘 알고 사람들을 도와주는 전문가 ➔ 변호사",chunk:"💼 to employ a lawyer",chunkKo:"변호사를 고용하다",ex:"The lawyers are preparing for a case.",exKo:"변호사들이 재판 사건을 열심히 준비하고 있어요.",cb:"The <span class='wl'>lawyer</span> helped <span class='wl'>solve</span> the problem by <span class='wl'>law</span>.",cbKo:"변호사는 법에 따라 문제를 해결하도록 도왔어요."},
+    {w:"poster",p:"[ˈpoʊstər]",syl:["pos","ter"],def:"n. a <span class='hl'>large notice or picture</span> stuck on a wall",hint:"💡 벽에 붙이는 커다란 알림 종이나 그림 ➔ 포스터 / 벽보",chunk:"🖼️ to put up a poster",chunkKo:"벽에 포스터를 붙이다",ex:"Teenagers often have posters on their bedroom walls.",exKo:"십대 청소년들은 흔히 자기 방 벽에 멋진 포스터를 붙여 두어요.",cb:"The police put up a <span class='wl'>poster</span> to find the <span class='wl'>thief</span>.",cbKo:"경찰은 도둑을 찾기 위해 벽보(포스터)를 붙였어요."},
+    {w:"solve",p:"[sɑlv]",syl:["sol","ve"],def:"v. to <span class='hl'>find an answer</span> to a problem",hint:"💡 어려운 문제나 수수께끼의 정답을 찾아내다 ➔ 해결하다 / 풀다",chunk:"🧩 to try to solve",chunkKo:"문제를 해결하려고 노력하다",ex:"Recycling only solves part of the world's waste problem.",exKo:"재활용은 세계 쓰레기 문제의 일부분만 해결해 줄 뿐이에요.",cb:"We must find the <span class='wl'>truth</span> to <span class='wl'>solve</span> the case.",cbKo:"사건을 해결하려면 우리는 진실을 찾아야만 해요."},
+    {w:"thief",p:"[θif]",syl:["th","ief"],def:"n. a <span class='hl'>person who steals</span>",hint:"💡 남의 물건을 몰래 훔치는(steal) 사람 ➔ 도둑",chunk:"🦹 a common thief",chunkKo:"흔한 좀도둑",ex:"The thief is stealing the woman's wallet.",exKo:"도둑이 그 여자의 지갑을 몰래 훔치고 있어요.",cb:"The <span class='wl'>guard</span> saw the <span class='wl'>thief</span> and called the police.",cbKo:"경비원이 도둑을 보고 경찰을 불렀어요."},
+    {w:"truth",p:"[truθ]",syl:["tr","uth"],def:"n. the <span class='hl'>actual facts</span> or information about something",hint:"💡 거짓말이 아닌 진짜 사실(actual facts) ➔ 진실 / 사실",chunk:"✋ nothing but the truth",chunkKo:"오직 거짓 없는 진실만을",ex:"Jane is telling her best friend the truth.",exKo:"제인은 단짝 친구에게 숨김없이 사실을 말하고 있어요.",cb:"Tell the <span class='wl'>truth</span> to the <span class='wl'>judge</span> and <span class='wl'>lawyer</span>.",cbKo:"판사님과 변호사에게 진실을 말하세요."}
+  ],
+  "Week 20": [
+    {w:"arrest",p:"[əˈrɛst]",syl:["ar","rest"],def:"v. to <span class='hl'>take someone to a police station</span>",hint:"💡 경찰이 나쁜 짓을 한 범인을 붙잡아 경찰서로 데려가다 ➔ 체포하다",chunk:"🚓 to resist arrest",chunkKo:"체포되지 않으려고 저항하다",ex:"The man is being arrested by the police.",exKo:"그 남자는 경찰에게 체포되고 있어요.",cb:"Police <span class='wl'>arrest</span> the <span class='wl'>criminal</span> and send him to <span class='wl'>prison</span>.",cbKo:"경찰이 범죄자를 체포해서 교도소(감옥)로 보내요."},
+    {w:"claim",p:"[kleɪm]",syl:["cl","aim"],def:"v. to <span class='hl'>say something is true</span>",hint:"💡 어떤 것이 사실이라고 강하게 말하다 ➔ 주장하다",chunk:"🗣️ to claim to be",chunkKo:"자신이 ~라고 주장하다",ex:"The girl claimed that she had finished her homework.",exKo:"그 소녀는 자기가 숙제를 다 끝냈다고 주장했어요.",cb:"You need <span class='wl'>evidence</span> when you <span class='wl'>claim</span> something.",cbKo:"무언가를 주장할 때는 증거가 필요해요."},
+    {w:"crime",p:"[kraɪm]",syl:["cr","ime"],def:"n. an <span class='hl'>illegal activity</span> or action",hint:"💡 법을 어기는 나쁜 행동(도둑질 등) ➔ 범죄",chunk:"🚫 a serious crime",chunkKo:"심각한 범죄 행위",ex:"He will prove how the crime happened.",exKo:"그는 그 범죄가 어떻게 일어났는지 증명할 거예요.",cb:"It is <span class='wl'>legal</span> to <span class='wl'>punish</span> a <span class='wl'>violent</span> <span class='wl'>crime</span>.",cbKo:"폭력적인 범죄를 처벌하는 것은 합법적이에요."},
+    {w:"criminal",p:"[ˈkrɪmənəl]",syl:["crim","i","nal"],def:"n. a person who <span class='hl'>commits a crime</span>",hint:"💡 범죄(crime)를 저지른 나쁜 사람 ➔ 범죄자 / 범인",chunk:"🦹 a convicted criminal",chunkKo:"유죄 판결을 받은 범죄자",ex:"People who steal cars are criminals.",exKo:"남의 자동차를 훔치는 사람들은 범죄자예요.",cb:"The police found <span class='wl'>evidence</span> to <span class='wl'>arrest</span> the <span class='wl'>criminal</span>.",cbKo:"경찰은 범인을 체포할 증거를 찾아냈어요."},
+    {w:"evidence",p:"[ˈɛvədəns]",syl:["ev","i","dence"],def:"n. a <span class='hl'>reason for believing</span> that something is true",hint:"💡 어떤 일이 진짜라는 것을 증명해 주는 단서 ➔ 증거",chunk:"🔍 a lack of evidence",chunkKo:"증거 불충분 (증거 부족)",ex:"Evidence shows a link between the sun and skin cancer.",exKo:"과학적 증거는 햇빛과 피부암 사이에 관련이 있다는 것을 보여줘요.",cb:"Clear <span class='wl'>evidence</span> proved his <span class='wl'>crime</span>.",cbKo:"명확한 증거가 그의 범죄를 증명했어요."},
+    {w:"impact",p:"[ɪmˈpækt]",syl:["im","pact"],def:"v. to have a <span class='hl'>strong effect</span>",hint:"💡 무엇에 아주 강한 영향(충격)을 주다 ➔ 큰 영향을 주다 / 충격",chunk:"💥 to greatly impact",chunkKo:"아주 크게 영향을 미치다",ex:"Global warming is impacting the future of polar bears.",exKo:"지구 온난화는 북극곰들의 미래에 큰 영향을 주고 있어요.",cb:"<span class='wl'>Crime</span> can badly <span class='wl'>impact</span> a town.",cbKo:"범죄는 마을에 나쁜 영향을 미칠 수 있어요."},
+    {w:"legal",p:"[ˈligəl]",syl:["le","gal"],def:"adj. <span class='hl'>relating to the law</span>",hint:"💡 나라의 법(law)과 관련된, 법으로 허락된 ➔ 법률의 / 합법적인",chunk:"⚖️ a legal matter",chunkKo:"법률적인 문제",ex:"They are seeking legal advice from their lawyer.",exKo:"그들은 변호사에게 법률적인 조언을 구하고 있어요.",cb:"We took <span class='wl'>legal</span> action against the <span class='wl'>criminal</span>.",cbKo:"우리는 그 범죄자에게 법적인 조치를 취했어요."},
+    {w:"prison",p:"[ˈprɪzən]",syl:["pris","on"],def:"n. a place where <span class='hl'>criminals are sent</span>",hint:"💡 범죄자(criminals)들이 벌을 받으러 갇히는 곳 ➔ 교도소 / 감옥",chunk:"🏢 to send to prison",chunkKo:"감옥(교도소)에 보내다",ex:"The man has been sentenced to prison for murder.",exKo:"그 남자는 큰 죄를 지어 감옥에 가라는 판결을 받았어요.",cb:"The <span class='wl'>violent</span> <span class='wl'>criminal</span> was sent to <span class='wl'>prison</span>.",cbKo:"그 난폭한 범죄자는 감옥으로 보내졌어요."},
+    {w:"punish",p:"[ˈpʌnɪʃ]",syl:["pun","ish"],def:"v. to <span class='hl'>make someone suffer</span> for a crime or bad behavior",hint:"💡 나쁜 짓이나 잘못을 한 사람에게 벌을 주다 ➔ 벌주다 / 처벌하다",chunk:"⚡ to try to punish",chunkKo:"잘못을 벌주려고 하다",ex:"Lina's mom punished her and sent her to her room.",exKo:"리나 엄마는 리나에게 벌을 주고 방으로 들어가 있게 했어요.",cb:"The law will <span class='wl'>punish</span> people who commit a <span class='wl'>crime</span>.",cbKo:"법은 범죄를 저지른 사람들을 처벌할 거예요."},
+    {w:"violent",p:"[ˈvaɪələnt]",syl:["vi","o","lent"],def:"adj. <span class='hl'>using force</span> to hurt or attack",hint:"💡 남을 다치게 하려고 거친 힘(폭력)을 쓰는 ➔ 폭력적인 / 난폭한",chunk:"🥊 a violent attack",chunkKo:"난폭하고 폭력적인 공격",ex:"The street protest suddenly turned violent.",exKo:"거리 시위가 갑자기 난폭해졌어요.",cb:"Police <span class='wl'>arrested</span> the <span class='wl'>violent</span> man.",cbKo:"경찰은 그 난폭한 남자를 체포했어요."}
+  ]
+};
+
+/* ===== 주차별 미니 이야기: [단어] 또는 [단어|문장 속 형태] ===== */
+const STORIES = {
+"Week 5": `Mia went to a [grand] art [exhibition]. The [host] smiled and said hello. One painting showed a [fairy] in a [fantastic] forest. Mia looked at it for the [entire] afternoon. A film [crew] came to make a video. "How long will the show [last]?" asked Mia. "Two more days. That is [definite]," said the host. So Mia [reserve|reserved] a ticket for tomorrow, too.`,
+"Week 6": `A goat with one big [horn] lived by a [pond]. A wooden [fence] [surround|surrounded] his home. One day a [nail] fell out, and the fence broke. The goat ran out and began to [slide] on the wet grass. He [crash|crashed] into a pot of soup that was about to [boil]. The farmer put him back behind the fence. "This feels like [jail]," said the goat. Rainy days always [depress] him.`,
+"Week 7": `Ben had [influenza] and stayed in bed. The doctor gave him a [drug] for his fever. "I [advise] you to rest," she said. From his window, Ben saw a bird's [nest]. A baby bird had to [struggle] to fly, but it was [tough] and did not give up. Mom made hot soup, and [steam] rose from the bowl. Dad fixed the [chain] on Ben's bike. Soon Ben felt better and wanted to [weigh] himself. "I [appreciate] your help," he told his family.`,
+"Week 8": `Lily wanted to make a cat [costume]. She cut soft [cotton] [cloth] and added fake [fur]. The sleeves were too [narrow], so she tried a new sewing [technique]. She sewed along the [edge] very slowly. Then she used a pin to [link] the tail to the back. "I [suppose] it looks like a cat," she said. Did she [succeed]? Yes! Everyone said, "Meow!"`,
+"Week 9": `A movie [director] came to a small town on the [coast]. She made a film in the [central] park. The film was about [cruelty] to animals and how to stop it. "Please [behave] well near the dogs," she told the actors. Her kind [attitude] was her best [characteristic]. A helper showed her the [function] of each button on the new camera. She was [aware] that rain was coming. But the weather stayed [favorable], and they finished on time.`,
+"Week 10": `Sam was still [awake] at midnight. He was thinking about a rich [guy] in a story. The man had a [fortune] but no [freedom], because he worked all day. He wore [formal] clothes and could [hardly] smile. "It is my own [fault]," the man said. Money could not [satisfy] him. One day he learned the [importance] of rest. "Everyone has the [right] to play," he said, and he went to the park.`,
+"Week 11": `Our [assignment] was to write a poem. I am not a [poet], just an [ordinary] kid. So I went to the lake to think. I began to [row] a small boat. I had to [lean] forward to pull the oars. The quiet water filled me with [joy]. My grandpa has a big [influence] on me. His [belief] is that nature teaches us. [thus|Thus], I wrote about the lake. I will remember that day [forever].`,
+"Week 12": `Our school held a [ceremony] after the soccer [tournament]. A [handsome] man gave out the prizes. He was [prompt] and started right at ten. His [profession] is drawing. He likes to [illustrate] a [series] of books for children. "Why do you draw?" I asked. He was quick to [reply]. "Pictures show [emotion]," he said in a [gentle] voice.`,
+"Week 13": `Every [citizen] in the town loved the food fair. Two cooks began to [chat]. "I [bet] one dollar that my soup will win," said one. "Just [combine] pepper and one secret [spice]." Suddenly a fire [alarm] rang. "Fire!" people began to [exclaim]. Smoke began to [advance] across the room. But it was only burnt toast. There was no fire, [nor] any real [threat].`,
+"Week 14": `Our [community] had a fun day at the park. My [chore] was to put name cards in a [file]. A clown came to [amuse] the children with [crazy] hats. A big sign with an [arrow] pointed to the food. Some kids ran around to [seek] hidden prizes. A [solar] toy car used the sun to move. Its slow [motion] made us laugh. At the end, we chose to [donate] our old books.`,
+"Week 15": `Mr. Lee is the [boss] of an old [mill]. It stands near [mount|Mount] Baker in the [northern] hills. Today he had an [appointment] to get an [official] paper for the mill. But the office door needed a secret [code], and he forgot it! His face turned red with [anger]. He played [classical] music to calm down. Then he remembered the numbers. He opened the door and showed everyone his [smooth], white flour.`,
+"Week 16": `A music [organization] made an [announcement]: "Concert tonight!" Anna drank her favorite [brand] of juice and sat down to [compose] a song. First she had to [sort] her notes on the desk. A [ray] of sun came in beside a tall stone [column]. She used [logic] to choose the best notes. That night, the people [settle|settled] into their seats. A famous [critic] listened and wrote, "Wonderful!"`,
+"Week 17": `My [buddy] Max and I share a room. His loud songs [annoy] me when I read, so I [shut] the door. Our desks show a big [contrast]: mine is clean, and his is messy. One day our class picked Max to [represent] us in a contest. He wanted to change his [appearance], so he got [rid] of his old cap. He [successfully] gave his speech. In that [context], even his loud voice was great! Later we shared a [slice] of cake.`,
+"Week 18": `Two friends lived far [apart], on each [shore] of a lake. Long ago, a man there was a [slave], and he dreamed of being free. His story still [inspire|inspires] the two friends. One day they found a bird stuck in a [bush]. It was [constantly] crying. "Let's [pause] and help," said one. They chose to [release] the bird. "I called you [stupid] yesterday. That was wrong," said the other. "Here is my [apology]."`,
+"Week 19": `A [thief] took a gold cup from the museum. The [guard] saw a [poster] on the floor with a footprint on it. A [lawyer] tried to [convince] the [judge] that her client did not do it. "Please [consider] the footprint," she said. "It is too small." The judge wanted the [truth]. The police worked hard to [solve] the case. In the end, the real thief was a monkey! The [law] has no rule for monkeys.`,
+"Week 20": `Someone broke the town clock. It was a [crime]! "We must [arrest] the [criminal]," said the police. A man began to [claim] that he saw a [violent] storm that night. The police looked for [evidence]. They found a broken branch next to the clock. "The storm did it," they said. "It is not [legal] to [punish] the wind." No one went to [prison]. But the storm did [impact] the whole town, so everyone helped fix the clock.`
+};
+
+/* ===== 몬스터볼 영단어: 오늘의 5단어 ===== */
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+let rate = 0.85, tOff = 0, timer = null, mode = 'home', S = null, P = null, ST = null, C = null;
+const STAGES = ['① 만나기', '② 문장', '③ 뜻', '④ 블록', '⑤ 쓰기'];
+
+/* ===== 기록 저장: 이 기기(localStorage)에 먼저 저장하고, Firebase로 올려요 =====
+   D.skips 휴강한 월요일 · D.stats 단어별 기록 · D.logs 날짜별 공부량 · D.sets 끝낸 5단어 묶음
+   D.got 받은 몬스터볼(이름 → 개수) · D.dex 잡은 포켓몬('p25' → d 날짜, t 시각, s 이로치, n 이름, e 영어 이름, g 분류, L 전설)
+   Firebase에 못 올린 것은 pend에 적어 두었다가, 다시 연결되면 이 기기 것을 올려요. */
+function blank() { return { skips: {}, stats: {}, logs: {}, sets: {}, got: {}, dex: {} }; }
+let D = blank(), FAM = '', pend = {}, fbRef = null, fbReady = false, fbOnline = false, fbStart = 0, cloud = 'wait', migDone = false;
+const FB_ON = typeof FIREBASE_CONFIG === 'object' && !!FIREBASE_CONFIG && !!FIREBASE_CONFIG.apiKey;
+const FB_VER = '10.12.2';
+const ROOT = (typeof DB_ROOT === 'string' && DB_ROOT.trim()) || 'voca';
+function LK() { return 'vq_data_' + FAM; }
+function PK() { return 'vq_pend_' + FAM; }
+function safeKey(s) { return String(s).replace(/[^A-Za-z0-9_-]/g, '_'); }
+function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
+function getP(o, path) { return path.split('/').reduce((x, k) => (x == null ? undefined : x[k]), o); }
+function setP(o, path, v) {
+  const ks = path.split('/'), last = ks.pop();
+  let x = o;
+  ks.forEach(k => { if (!isObj(x[k])) x[k] = {}; x = x[k]; });
+  if (v === undefined || v === null) delete x[last]; else x[last] = v;
+}
+function norm(x) {
+  const d = blank();
+  if (isObj(x)) Object.keys(d).forEach(k => { if (isObj(x[k])) d[k] = x[k]; });
+  Object.keys(d.stats).forEach(w => {
+    const s = d.stats[w];
+    if (!isObj(s)) { delete d.stats[w]; return; }
+    s.s = +s.s || 0; s.sp = +s.sp || 0; s.mn = +s.mn || 0;
+    if (s.bad && !isObj(s.bad)) delete s.bad;
+  });
+  Object.keys(d.dex).forEach(k => { if (!/^p\d+$/.test(k) || !isObj(d.dex[k])) delete d.dex[k]; });
+  return d;
+}
+function saveLocal() { save(LK(), D); }
+function savePend() { save(PK(), pend); }
+function sync() {   // 바뀐 자리(예: 'stats/crew')를 적어 주면 기기와 Firebase에 저장
+  const paths = Array.prototype.slice.call(arguments);
+  saveLocal();
+  if (!FB_ON || !paths.length) return;
+  paths.forEach(p => { pend[p] = (pend[p] || 0) + 1; });
+  savePend(); updCloud();
+  if (fbRef && fbReady) push(paths);
+}
+function push(paths) {
+  const up = {};
+  paths.forEach(p => { up[p] = clean(getP(D, p)); });
+  fbRef.update(up).then(() => {
+    paths.forEach(p => { if (pend[p] && --pend[p] <= 0) delete pend[p]; });
+    savePend(); cloud = 'ok'; updCloud();
+  }).catch(() => { cloud = 'err'; updCloud(); });
+}
+function onRemote(snap) {
+  const raw = snap.val(), mine = Object.keys(pend);
+  if (!fbReady) {
+    fbReady = true; cloud = 'ok';
+    if (raw == null) {   // 처음 쓰는 가족 코드: 이 기기 기록을 통째로 올려요
+      const all = Object.keys(blank());
+      pend = {}; all.forEach(k => { pend[k] = 1; }); savePend();
+      push(all);
+    } else {
+      const R = norm(raw);
+      mine.forEach(p => setP(R, p, clean(getP(D, p))));   // 아직 못 올린 이 기기 기록이 이겨요
+      D = R;
+      if (mine.length) { mine.forEach(p => { pend[p] = 1; }); savePend(); push(mine); }
+    }
+    saveLocal();
+    migrateOld();
+  } else {   // 다른 패드·폰에서 바뀐 기록
+    const R = norm(raw);
+    mine.forEach(p => setP(R, p, clean(getP(D, p))));
+    D = R; saveLocal();
+  }
+  updCloud(); refresh();
+}
+function refresh() {   // 공부·포켓몬 잡는 중에는 화면을 건드리지 않아요
+  if (mode === 'home') renderHome();
+  else if (mode === 'parent') renderParent();
+  else if (mode === 'dex') renderDex();
+}
+function cloudText() {
+  const n = Object.keys(pend).length, more = n ? ` · 아직 못 올린 기록 ${n}개` : '';
+  if (!FB_ON) return '📱 이 기기에만 저장 중 (Firebase 설정 전)';
+  if (cloud === 'err') return '⚠️ Firebase에 저장이 안 돼요 — 데이터베이스 규칙(rules)을 확인해 주세요' + more;
+  if (cloud === 'fail') return '📴 Firebase를 못 불러왔어요 — 이 기기에 저장해 두고 다음에 올려요' + more;
+  const off = !fbOnline && fbStart && Date.now() - fbStart > 4000;   // 막 켰을 때는 '연결 중'으로
+  if (!fbReady && !off) return '☁️ 연결 중…' + more;
+  if (!fbOnline) return '📴 인터넷이 끊겼어요 — 이 기기에 저장해 두고 연결되면 올려요' + more;
+  return '☁️ 저장됨 · 다른 패드에서도 같은 기록이에요' + more;
+}
+function updCloud() { document.querySelectorAll('.cloudtxt').forEach(e => { e.innerText = cloudText(); }); }
+function loadScript(src) {
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => no(new Error(src));
+    document.head.appendChild(s);
+  });
+}
+function connectFB() {
+  const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+  fbStart = Date.now(); setTimeout(updCloud, 4500);
+  loadScript(base + 'firebase-app-compat.js')
+    .then(() => loadScript(base + 'firebase-database-compat.js'))
+    .then(() => {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      const db = firebase.database();
+      db.ref('.info/connected').on('value', s => { fbOnline = !!s.val(); updCloud(); });
+      fbRef = db.ref(ROOT + '/' + FAM);
+      fbRef.on('value', onRemote, () => { cloud = 'err'; updCloud(); migrateOld(); });
+    })
+    .catch(() => { cloud = 'fail'; updCloud(); migrateOld(); });
+}
+
+/* ===== 예전 기록 옮기기 =====
+   ① Firebase 설정 전에 이 기기에만 쌓인 기록  ② 같은 주소에서 쓰던 예전 단어장 기록(동물 친구 수만큼 몬스터볼) */
+function mergeIn(o) {   // 지금 기록에 없는 것만 더해요
+  const paths = [];
+  Object.keys(blank()).forEach(sec => Object.keys(o[sec] || {}).forEach(k => {
+    const v = o[sec][k];
+    if (v == null || D[sec][k] != null) return;
+    D[sec][k] = v; paths.push(sec + '/' + k);
+  }));
+  if (paths.length) sync.apply(null, paths);
+}
+function oldData() {
+  const st = load('vStat_10', null), lg = load('vLog_10', null), se = load('vB_sets', null), zo = load('vB_zoo', null), sk = load('vSkip_10', null);
+  if (!st && !lg && !se && !zo && !sk) return null;
+  const d = blank();
+  if (isObj(st)) Object.keys(st).forEach(w => {
+    const s = st[w];
+    if (!isObj(s) || !/^[a-z]+$/.test(w)) return;
+    const x = { s: +s.s || 0, sp: +s.sp || 0, mn: +s.mn || 0 };
+    if (s.n) x.n = 1;
+    if (s.nd) x.nd = String(s.nd);
+    if (s.d) x.d = String(s.d);
+    if (isObj(s.bad)) {
+      const b = {};
+      Object.keys(s.bad).forEach(i => { if (/^\d+$/.test(i) && +s.bad[i] > 0) b['i' + i] = +s.bad[i]; });
+      if (Object.keys(b).length) x.bad = b;
+    }
+    d.stats[w] = x;
+  });
+  if (isObj(lg)) Object.keys(lg).forEach(k => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(lg[k])) d.logs[k] = { n: +lg[k].n || 0, m: +lg[k].m || 0 }; });
+  if (isObj(se)) Object.keys(se).forEach(k => { d.sets[safeKey(k)] = String(se[k]); });
+  if (Array.isArray(sk)) sk.forEach(k => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) d.skips[k] = 1; });
+  const zoo = Array.isArray(zo) ? zo.length : 0;
+  if (zoo) d.got['old_' + newCode()] = zoo;
+  return { data: d, zoo };
+}
+function migrateOld() {
+  if (migDone) return;
+  migDone = true;
+  if (FB_ON && !load('vq_local_merged', 0)) {
+    const loc = load('vq_data_local', null);
+    if (isObj(loc)) mergeIn(norm(loc));
+    save('vq_local_merged', 1);
+  }
+  if (!load('vq_old_merged', 0)) {
+    const o = oldData();
+    if (o) { mergeIn(o.data); if (o.zoo) save('vq_mignote', o.zoo); }
+    save('vq_old_merged', 1);
+  }
+  refresh();
+}
+
+/* ===== 가족 코드: 같은 코드로 열면 두 패드와 부모님 폰이 같은 기록을 봐요 ===== */
+const CODE_RE = /^[A-Za-z0-9_-]{4,40}$/;
+function hashCode() { let h = ''; try { h = decodeURIComponent((location.hash || '').slice(1)).trim(); } catch (e) {} return CODE_RE.test(h) ? h : ''; }
+function newCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+function setCode(c) {
+  FAM = c; save('vq_code', c);
+  if (hashCode() !== c) { try { history.replaceState(null, '', location.pathname + location.search + '#' + c); } catch (e) { location.hash = c; } }
+}
+function famLink() { return location.origin + location.pathname + '#' + FAM; }
+function renderGate() {
+  mode = 'gate'; show('gate');
+  $('gate').innerHTML = `
+    <div class="hero"><div style="flex:1;text-align:center;"><div class="hero-t">🔒 가족 코드가 필요해요</div><div class="hero-s">같은 가족 코드로 열면 두 패드와 부모님 폰이 같은 기록을 봐요</div></div></div>
+    <div class="card">
+      <div class="guide">가족 코드가 들어 있는 주소로 열면 바로 시작돼요.<br>처음이면 아래 코드 그대로 시작하고,<br>두 번째 기기부터는 같은 코드를 넣어 주세요.</div>
+      <input id="famIn" class="ans" value="${newCode()}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" onkeyup="if(event.key==='Enter')enterCode()">
+      <div style="margin-top:10px;"><button class="btn" onclick="enterCode()">이 코드로 시작하기</button></div>
+      <div id="famFb" class="fb" style="color:#DC2626;"></div>
+      <div class="small">영어·숫자 4~40자. 다른 사람이 짐작하기 어렵게 섞어 주세요.</div>
+    </div>`;
+}
+function enterCode() {
+  const v = ($('famIn').value || '').trim();
+  if (!CODE_RE.test(v)) { $('famFb').innerText = '영어·숫자(그리고 - _)로 4자 이상 넣어 주세요.'; return; }
+  setCode(v); startApp();
+}
+function startApp() {
+  D = norm(load(LK(), null));
+  pend = load(PK(), {}); if (!isObj(pend)) pend = {};
+  fbReady = false; cloud = FB_ON ? 'wait' : 'local';
+  goHome();
+  if (FB_ON) connectFB(); else migrateOld();
+}
+function boot() {
+  window.addEventListener('hashchange', () => { const c = hashCode(); if (FB_ON && c && c !== FAM) location.reload(); });
+  if (!FB_ON) { FAM = 'local'; startApp(); return; }
+  const sv = load('vq_code', '');
+  const c = hashCode() || (typeof sv === 'string' && CODE_RE.test(sv) ? sv : '');
+  if (!c) { renderGate(); return; }
+  setCode(c); startApp();
+}
+
+function $(id) { return document.getElementById(id); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+function dkey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function keyDate(k) { const a = k.split('-').map(Number); return new Date(a[0], a[1]-1, a[2]); }
+function today0() { const t = new Date(); t.setHours(0,0,0,0); return t; }
+function todayKey() { return dkey(new Date()); }
+function md(k) { return `${+k.slice(5,7)}/${+k.slice(8,10)}`; }
+
+const byW = {}, weekOf = {};
+Object.keys(db).forEach(k => db[k].forEach(it => { byW[it.w] = it; weekOf[it.w] = k; }));
+
+/* ===== 단어별 기록 (s: 연속 성공, sp: 철자 틀림, mn: 뜻이 안 떠오름, bad: 틀린 글자 자리) ===== */
+function stOf(w) { return D.stats[w] || (D.stats[w] = { s:0, sp:0, mn:0 }); }
+function isStar(it) { const x = D.stats[it.w]; return !!x && (x.sp + x.mn > 0) && x.s < 2; }
+function markOk(w) { const x = stOf(w); x.s++; x.d = todayKey(); if (x.s >= 2) delete x.bad; sync('stats/' + w); }
+function markMiss(w, type) { const x = stOf(w); x.s = 0; x[type]++; sync('stats/' + w); }
+function lcsMark(a, b) {
+  const n = a.length, m = b.length, dp = [];
+  for (let i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    dp[i][j] = a[i] === b[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  const ma = new Array(n).fill(false), mb = new Array(m).fill(false);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { ma[i] = mb[j] = true; i++; j++; }
+    else if (dp[i+1][j] >= dp[i][j+1]) i++;
+    else j++;
+  }
+  return [ma, mb];
+}
+function noteBad(w, typed) {
+  const r = lcsMark(typed, w)[1];
+  if (r.filter(Boolean).length < w.length / 2) return;
+  const x = stOf(w); x.bad = x.bad || {};
+  r.forEach((ok, i) => { if (!ok) x.bad['i' + i] = (x.bad['i' + i] || 0) + 1; });   // 'i3' = 네 번째 글자
+  sync('stats/' + w);
+}
+function diffHtml(typed, word) {
+  const r = lcsMark(typed, word);
+  const t = typed.split('').map((c,i) => `<span class="${r[0][i]?'ok-l':'bad-l'}">${esc(c)}</span>`).join('');
+  const w = word.split('').map((c,i) => `<span class="${r[1][i]?'ok-l':'miss-l'}">${c}</span>`).join('');
+  return `<div class="diff"><div>내가 쓴 것: <span class="dw">${t}</span></div><div>바른 철자: <span class="dw">${w}</span></div><div style="font-size:0.82rem;">🟥 빨간 칸이 빠지거나 틀린 글자예요.</div></div>`;
+}
+function ckWord(it) {
+  const bad = (D.stats[it.w] && D.stats[it.w].bad) || {};
+  const syl = (it.syl && it.syl.join('') === it.w) ? it.syl : [it.w];
+  let pos = 0;
+  return syl.map((s, i) => s.split('').map(c => `<span class="ck${i%2}${bad['i' + (pos++)] ? ' trk' : ''}">${c}</span>`).join('')).join('');
+}
+function koParts(it) { const p = (it.hint || '').split('➔'); return { ex: p[0].trim(), dic: (p[1] || '').trim() }; }
+function koBox(it, open) {
+  const k = koParts(it);
+  return `<div class="ko ${open ? '' : 'mask'}" onclick="this.classList.toggle('mask')">${k.ex}${k.dic ? `<span class="dic">사전 뜻: ${k.dic}</span>` : ''}</div>`;
+}
+function defBox(it) { return `<div class="l-item"><div class="def-t">${it.def}</div><button class="m-spk" onclick="sayDef()">🔊</button></div>`; }
+function chips(arr) { return arr.map(w => `<span class="wchip">${w}</span>`).join(''); }
+
+/* ===== 시험 일정 (휴강 처리는 부모용 보기에서 해요) ===== */
+function getSched() {
+  const map = {};
+  let cur = new Date(2026, 9, 19), w = 5, safe = 0;
+  while (w <= 19 && safe < 60) {
+    const k = dkey(cur);
+    if (D.skips[k]) map[k] = { type:'skip', k };
+    else { map[k] = { type:'test', k, w1:`Week ${w}`, w2:`Week ${w+1}`, short:`W${w}+W${w+1}` }; w++; }
+    cur.setDate(cur.getDate() + 7); safe++;
+  }
+  return map;
+}
+function testList() { return Object.values(getSched()).filter(x => x.type === 'test').sort((a,b) => a.k < b.k ? -1 : 1); }
+function baseIdx(ts) {
+  const t = today0();
+  if (new Date().getHours() >= 14) t.setDate(t.getDate() + 1);   // 시험 본 날 오후부터는 다음 시험 준비로 넘어감
+  let i = ts.findIndex(x => keyDate(x.k) >= t);
+  return i < 0 ? ts.length - 1 : i;
+}
+function curTest() { const ts = testList(); if (!ts.length) return null; return ts[Math.max(0, Math.min(ts.length - 1, baseIdx(ts) + tOff))]; }
+function moveTest(d) { const ts = testList(); if (!ts.length) return; const b = baseIdx(ts); tOff = Math.max(-b, Math.min(ts.length - 1 - b, tOff + d)); renderHome(); }
+function testWords(sc) { return (db[sc.w1] || []).concat(db[sc.w2] || []); }
+function setList(sc) {
+  const out = [];
+  [[sc.w2, '새 단어'], [sc.w1, '복습']].forEach(p => [0, 1].forEach(h => {
+    out.push({ key: safeKey(`${sc.k}|${p[0]}#${h}`), label: `${p[0]} ${h ? '②' : '①'}`, kind: p[1], words: (db[p[0]] || []).slice(h * 5, h * 5 + 5) });
+  }));
+  return out;
+}
+
+/* ===== 소리: 미리 받아 둔 사전 녹음 → 준비가 안 됐으면 바로 기기 음성 ===== */
+function cleanEn(s) { return (s||"").replace(/<[^>]*>/g,"").replace(/^(n\.|v\.|adj\.|adv\.|conj\.)\s*/i,"").replace(/[^a-zA-Z0-9\s.,?!']/g," ").trim(); }
+const DICT = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+let player = null, sndTok = 0, audCache = load('vAud_10', {}), audBusy = {}, ttsVoice = null;
+const audEl = {}, audFail = {};
+function stopSnd() { sndTok++; if (player) { try { player.pause(); } catch(e){} player = null; } if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+function setSrc(url) {
+  const e = $('sndSrc'); if (!e) return;
+  if (!url) { e.innerText = '🤖 기기 음성으로 읽었어요'; return; }
+  const m = /-(us|uk|au)\.[a-z0-9]+$/i.exec(url);
+  const r = m ? ({ us:'미국', uk:'영국', au:'호주' })[m[1].toLowerCase()] : '';
+  e.innerText = '🎙️ 사전 녹음 발음' + (r ? ` (${r})` : '');
+}
+function pickAudio(data) {
+  const urls = [];
+  (Array.isArray(data) ? data : []).forEach(en => (en.phonetics || []).forEach(p => { if (p && p.audio) urls.push(p.audio.indexOf('//') === 0 ? 'https:' + p.audio : p.audio); }));
+  return urls.find(u => /-us\.[a-z0-9]+$/i.test(u)) || urls[0] || '';
+}
+function lookupAud(w) {
+  if (w in audCache) return Promise.resolve(audCache[w]);
+  if (audBusy[w]) return audBusy[w];
+  if (typeof fetch === 'undefined') return Promise.reject(new Error('no fetch'));
+  const p = fetch(DICT + encodeURIComponent(w))
+    .then(r => { if (r.ok) return r.json(); if (r.status === 404) return []; throw new Error('http ' + r.status); })
+    .then(d => { audCache[w] = pickAudio(d); save('vAud_10', audCache); delete audBusy[w]; return audCache[w]; })
+    .catch(e => { delete audBusy[w]; throw e; });
+  audBusy[w] = p;
+  return p;
+}
+function warm(w) {
+  if (typeof Audio === 'undefined' || audEl[w]) return;
+  if (audFail[w] && Date.now() - audFail[w] < 5 * 60000) return;
+  lookupAud(w).then(u => {
+    if (!u || audEl[w]) return;
+    const a = new Audio(), o = audEl[w] = { a, url: u, ready: false, bad: false };
+    a.preload = 'auto';
+    a.oncanplaythrough = () => { o.ready = true; };
+    a.onerror = () => { o.bad = true; };
+    a.src = u;
+    try { a.load(); } catch (e) {}
+  }).catch(() => { audFail[w] = Date.now(); });
+}
+function prefetchAud(words) { const list = words.map(x => x.w).slice(0, 30); let i = 0; (function next() { if (i >= list.length) return; warm(list[i++]); setTimeout(next, 150); })(); }
+function pickVoice() {
+  if (!window.speechSynthesis) return null;
+  const vs = (window.speechSynthesis.getVoices() || []).filter(v => /^en[-_]US/i.test(v.lang));
+  const score = v => (/natural|neural/i.test(v.name) ? 4 : 0) + (/enhanced|premium/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 2 : 0);
+  const best = vs.slice().sort((a, b) => score(b) - score(a))[0];
+  return best && score(best) > 0 ? best : null;
+}
+function ttsSay(t, cb) {
+  if (!window.speechSynthesis || !t) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = 'en-US'; u.rate = rate;
+  if (!ttsVoice) ttsVoice = pickVoice();
+  if (ttsVoice) u.voice = ttsVoice;
+  if (cb) u.onend = cb;
+  window.speechSynthesis.speak(u);
+}
+function spk(t, cb) { stopSnd(); ttsSay(t, cb); }
+function spkWord(w, cb) {
+  stopSnd();
+  const tok = sndTok, o = audEl[w];
+  if (o && !o.bad && (o.ready || o.a.readyState >= 3)) {
+    let over = false;
+    const fail = () => { if (over || tok !== sndTok) return; over = true; o.bad = true; setSrc(''); ttsSay(w, cb); };
+    try {
+      const a = o.a; player = a;
+      a.currentTime = 0; a.playbackRate = rate < 0.9 ? 0.85 : 1;
+      a.onended = () => { if (over) return; over = true; if (cb && tok === sndTok) cb(); };
+      a.onerror = fail;
+      const p = a.play(); if (p && p.catch) p.catch(fail);
+      setSrc(o.url);
+    } catch (e) { fail(); }
+    return;
+  }
+  setSrc(''); ttsSay(w, cb); warm(w);
+}
+function curIt() { if (mode === 'play' && S && S.q.length) return S.q[0].it; if (mode === 'paper' && P && P.q.length) return P.q[0].it; return null; }
+function sayW() { const it = curIt(); if (it) spkWord(it.w); }
+function sayDef() { const it = curIt(); if (it) spk(cleanEn(it.def)); }
+function sayEx() { const it = curIt(); if (it) spk(it.ex); }
+function sayWD() { const it = curIt(); if (it) spkWord(it.w, () => { timer = setTimeout(() => spk(cleanEn(it.def)), 400); }); }
+function togRate() { rate = rate === 0.85 ? 1 : 0.85; setSpd(); }
+function setSpd() { $('spdBtn').innerText = rate === 0.85 ? '🐢 천천히' : '🐇 보통'; }
+
+/* ===== 화면 전환 ===== */
+function show(v) {
+  ['gate', 'home', 'play', 'story', 'parent', 'catchV', 'dexV'].forEach(id => { $(id).style.display = id === v ? 'block' : 'none'; });
+  $('pop').style.display = 'none';
+  window.scrollTo(0, 0);
+}
+function goHome() { if (timer) clearTimeout(timer); stopSnd(); mode = 'home'; show('home'); renderHome(); }
+function setBar(r) { $('pBar').style.width = Math.round(Math.max(0, Math.min(1, r)) * 100) + '%'; }
+function setContent(h) { $('content').innerHTML = h; }
+
+/* ===== 홈 ===== */
+function renderHome() {
+  const sc = curTest();
+  if (!sc) { $('home').innerHTML = '<div class="card">시험 일정이 없어요.</div>'; return; }
+  const d = keyDate(sc.k), left = Math.round((d - today0()) / 864e5);
+  const dday = left > 0 ? `시험까지 D-${left}` : (left === 0 ? '오늘 시험! 화이팅 💪' : '지난 시험');
+  const list = setList(sc);
+  const recI = list.findIndex(s => !D.sets[s.key]);
+  const cards = list.map((s, i) => {
+    const done = D.sets[s.key];
+    return `<button class="set ${done ? 'done' : ''} ${i === recI ? 'rec' : ''}" onclick="startSet(${i})">
+      <b>${s.label}</b><span class="tag ${s.kind === '복습' ? 'rv' : ''}">${s.kind}</span>
+      <div class="pv">${s.words.map(x => x.w).join(' · ')}</div>
+      <div class="stt">${done ? `✅ ${md(done)} 완료` : (i === recI ? '▶ 오늘은 이거!' : '아직 안 했어요')}</div>
+    </button>`;
+  }).join('');
+  const stars = testWords(sc).filter(isStar).length;
+  const balls = ballsLeft(), total = Object.keys(D.dex).length, mig = +load('vq_mignote', 0) || 0;
+  const banner = balls ? `<button class="ballbar" onclick="openCatch()"><img src="${BALL_IMG}" alt=""><span>${mig ? `동물 친구 ${mig}마리가 몬스터볼 ${mig}개로 바뀌었어요!` : `몬스터볼 ${balls}개가 기다려요!`}<b>던지러 가기 ▶</b></span></button>` : '';
+  $('home').innerHTML = `
+    <div class="hero">
+      <button class="hnav" onclick="moveTest(-1)">◀</button>
+      <div style="flex:1;text-align:center;">
+        <div class="hero-t">🎯 ${d.getMonth()+1}월 ${d.getDate()}일(월) 시험 · ${sc.w1} + ${sc.w2.replace('Week ', '')}</div>
+        <div class="hero-s">${dday}</div>
+      </div>
+      <button class="hnav" onclick="moveTest(1)">▶</button>
+    </div>
+    ${banner}
+    <div class="sec">🎒 오늘의 5단어 — 하루에 하나만 골라요</div>
+    <div class="sets">${cards}</div>
+    ${stars ? `<div class="row2"><button class="hb star" onclick="startStars()">⭐ 헷갈린 단어 ${stars}개 다시 만나기</button></div>` : ''}
+    <div class="row2">
+      <button class="hb" onclick="openStory()">📖 이번 주 이야기</button>
+      <button class="hb" onclick="startPaper()">📝 종이 시험</button>
+    </div>
+    <div class="row2"><button class="hb" style="border-color:#E5E7EB;color:#6B7280;" onclick="openParent()">👨‍👩‍👧 부모용 보기</button></div>
+    <div class="zoo">
+      <div class="zt">🔴 내 포켓몬 ${total}마리 — 오늘의 5단어를 끝내면 몬스터볼이 와요</div>
+      <div class="mons" onclick="openDex()">${total ? recentMons(18) : '<span class="empty">🥚 아직 없어요</span>'}</div>
+      <div class="row2" style="margin:8px 0 0;"><button class="hb" onclick="openDex()">📘 포켓몬 도감${total ? ` (${total})` : ''}</button></div>
+    </div>
+    <div class="cloud cloudtxt">${cloudText()}</div>`;
+}
+
+/* ===== 오늘의 5단어: 만나기 → 문장 퀴즈 → 뜻 퀴즈 → 블록 → 쓰기 ===== */
+function startSet(i) { const sc = curTest(); if (!sc) return; const s = setList(sc)[i]; if (s) startSession(s.words, `🎒 ${s.label}`, s.key); }
+function startStars() {
+  const sc = curTest(); if (!sc) return;
+  const X = it => D.stats[it.w] || {};
+  const ws = testWords(sc).filter(isStar).sort((a, b) => (X(b).sp + X(b).mn) - (X(a).sp + X(a).mn)).slice(0, 5);
+  if (ws.length) startSession(ws, '⭐ 헷갈린 단어', null);
+}
+function startSession(words, title, key) {
+  if (timer) clearTimeout(timer);
+  S = { words: words.slice(), title, key, stage: 1, q: [], sn: 0, n0: words.length, first: 0, redo: [], lock: false, t0: Date.now(), act: 0, last: 0 };
+  buildStage();
+  mode = 'play'; show('play'); $('stg').style.display = 'flex'; setSpd();
+  prefetchAud(words);
+  renderPlay();
+}
+function buildStage() {
+  S.q = (S.stage === 1 ? S.words.slice() : shuffle(S.words.slice())).map(it => ({ it }));
+  S.sn = S.q.length;
+}
+function tick() { const n = Date.now(); S.act += Math.min(n - (S.last || S.t0), 90000); S.last = n; }
+function renderPlay() {
+  while (!S.q.length) { if (S.stage >= 5) return renderDone(); S.stage++; buildStage(); }
+  $('playTitle').innerText = S.title;
+  $('stg').innerHTML = STAGES.map((t, i) => `<span class="${i + 1 === S.stage ? 'on' : (i + 1 < S.stage ? 'ok' : '')}">${t}</span>`).join('');
+  setBar(((S.stage - 1) + Math.max(0, 1 - S.q.length / S.sn)) / 5);
+  [renderMeet, renderCloze, renderDefQuiz, renderBlock, renderType][S.stage - 1]();
+}
+
+/* ① 만나기 */
+function renderMeet() {
+  const cur = S.q[0], it = cur.it;
+  setContent(`
+    <div class="card">
+      <div class="guide">새 단어를 만나요 (${S.sn - S.q.length + 1}/${S.sn})</div>
+      <div class="w-title" onclick="sayW()">${ckWord(it)}</div>
+      <div class="phon">조각 [${it.syl.join(' · ')}] · 소리 내어 따라 읽어요</div>
+      <div class="s-grp">
+        <button class="b-snd" onclick="sayWD()">🔊 단어 + 설명</button>
+        <button class="b-snd sub" onclick="sayW()">🔊 단어만</button>
+      </div>
+      ${defBox(it)}
+      ${koBox(it, true)}
+      <div class="ex"><span onclick="sayEx()" style="cursor:pointer;">🔊 "${it.ex}"</span><span class="k">${it.exKo}</span></div>
+      <button class="btn" onclick="meetNext()">알겠어요! 다음 ▶</button>
+    </div>`);
+  if (!cur.said) { cur.said = true; spkWord(it.w); }
+}
+function meetNext() {
+  if (!S.q.length) return;
+  tick();
+  const w = S.q[0].it.w, x = stOf(w);
+  if (!x.n) { x.n = 1; x.nd = todayKey(); sync('stats/' + w); }
+  S.q.shift(); renderPlay();
+}
+
+/* ② 문장 빈칸 퀴즈 / ③ 뜻 퀴즈 */
+function clozeOf(it) {
+  const w = it.w, stems = [w];
+  if (/e$/.test(w)) stems.push(w.slice(0, -1));
+  if (/y$/.test(w)) stems.push(w.slice(0, -1) + 'i');
+  for (const s of stems) {
+    const m = new RegExp('\\b' + s + '[a-z]*\\b', 'i').exec(it.ex);
+    if (m && m[0].length <= w.length + 4) return { pre: it.ex.slice(0, m.index), form: m[0], post: it.ex.slice(m.index + m[0].length) };
+  }
+  return null;
+}
+function optsFor(it) {
+  let pool = S.words.map(x => x.w);
+  if (pool.length < 4) pool = pool.concat((db[weekOf[it.w]] || []).map(x => x.w));
+  pool = pool.filter((w, i) => pool.indexOf(w) === i);
+  return shuffle([it.w].concat(shuffle(pool.filter(w => w !== it.w)).slice(0, 3)));
+}
+function optHtml(cur) { return `<div class="opts">${cur.opts.map((o, i) => `<button class="o-btn" onclick="pickOpt(this,${i})">${o}</button>`).join('')}</div><div id="fb" class="fb"></div>`; }
+function renderCloze() {
+  const cur = S.q[0], it = cur.it, c = clozeOf(it);
+  if (!c) return renderDefQuiz();
+  if (!cur.opts) cur.opts = optsFor(it);
+  cur.form = c.form;
+  setContent(`
+    <div class="card">
+      <div class="guide">문장에 들어갈 단어를 골라요</div>
+      <div class="sent">${esc(c.pre)}<span class="blank" id="blk">?</span>${esc(c.post)}</div>
+      <div class="ko mask" onclick="this.classList.toggle('mask')">👉 ${it.exKo}</div>
+      ${optHtml(cur)}
+    </div>`);
+}
+function renderDefQuiz() {
+  const cur = S.q[0], it = cur.it;
+  if (!cur.opts) cur.opts = optsFor(it);
+  setContent(`
+    <div class="card">
+      <div class="guide">설명에 맞는 단어를 골라요</div>
+      ${defBox(it)}
+      ${koBox(it)}
+      ${optHtml(cur)}
+    </div>`);
+}
+function pickOpt(b, i) {
+  if (S.lock || !S.q.length) return;
+  tick();
+  const cur = S.q[0], it = cur.it, fb = $('fb');
+  if (cur.opts[i] === it.w) {
+    S.lock = true;
+    b.style.background = '#D1FAE5'; fb.style.color = '#059669';
+    const blk = $('blk');
+    if (S.stage === 2 && blk && cur.form) { blk.innerText = cur.form; blk.className = 'blank fill'; }
+    spkWord(it.w);
+    S.q.shift();
+    if (cur.wrong && !cur.again) { fb.innerText = '👍 맞아요! 조금 뒤에 한 번 더 나와요.'; S.q.push({ it, again: true }); }
+    else fb.innerText = '🎉 정답!';
+    timer = setTimeout(() => { S.lock = false; renderPlay(); }, 1000);
+  } else {
+    b.style.background = '#FEE2E2'; b.disabled = true;
+    fb.style.color = '#DC2626'; fb.innerText = '다시 골라볼까요?';
+    cur.wrong = true;
+  }
+}
+
+/* ④ 블록 맞추기 (짧은 단어는 글자, 긴 단어는 조각) */
+function tilesFor(it) {
+  const w = it.w, parts = (it.syl && it.syl.join('') === w && it.syl.length >= 3) ? it.syl : w.split('');
+  let t, g = 0;
+  do { t = shuffle(parts.slice()); } while (t.join('') === w && g++ < 20);
+  return t;
+}
+function renderBlock(state) {
+  const cur = S.q[0], it = cur.it;
+  if (!cur.tiles) { cur.tiles = tilesFor(it); cur.sel = []; cur.fail = 0; }
+  const placed = cur.sel.map((id, j) => `<button class="tile in" onclick="unplace(${j})">${cur.tiles[id]}</button>`).join('');
+  const pool = cur.tiles.map((s, id) => cur.sel.indexOf(id) >= 0 ? '' : `<button class="tile" onclick="place(${id})">${s}</button>`).join('');
+  setContent(`
+    <div class="card">
+      <div class="guide">블록을 순서대로 눌러 단어를 만들어요</div>
+      ${defBox(it)}
+      ${koBox(it)}
+      <div class="slots ${state || ''}">${placed || '<span style="color:#9CA3AF;font-weight:700;align-self:center;">여기에 블록이 쌓여요</span>'}</div>
+      <div class="pool">${pool}</div>
+      <div class="row2" style="margin:8px 0 0;">
+        <button class="hb" onclick="sayW()">🔊 소리 듣기</button>
+        ${cur.fail ? `<button class="hb" onclick="peek()">👀 살짝 보기</button>` : ''}
+      </div>
+      <div id="fb" class="fb"></div>
+    </div>`);
+}
+function place(id) {
+  if (S.lock || !S.q.length) return;
+  const cur = S.q[0];
+  if (cur.sel.indexOf(id) >= 0) return;
+  cur.sel.push(id);
+  if (cur.sel.length < cur.tiles.length) return renderBlock();
+  tick();
+  const built = cur.sel.map(i => cur.tiles[i]).join('');
+  S.lock = true;
+  if (built === cur.it.w) {
+    renderBlock('okk');
+    const fb = $('fb'); fb.style.color = '#059669'; fb.innerText = '🎉 완성!';
+    spkWord(cur.it.w);
+    S.q.shift();
+    timer = setTimeout(() => { S.lock = false; renderPlay(); }, 1000);
+  } else {
+    cur.fail++;
+    renderBlock('ng');
+    const fb = $('fb'); fb.style.color = '#DC2626'; fb.innerText = '순서가 조금 달라요. 다시 해 볼까요?';
+    timer = setTimeout(() => { cur.sel = []; S.lock = false; renderBlock(); }, 900);
+  }
+}
+function unplace(j) { if (S.lock || !S.q.length) return; S.q[0].sel.splice(j, 1); renderBlock(); }
+function peek() {
+  if (S.lock || !S.q.length) return;
+  const fb = $('fb'); fb.innerHTML = `<span style="font-size:1.6rem;">${ckWord(S.q[0].it)}</span>`;
+  timer = setTimeout(() => { const f = $('fb'); if (f) f.innerHTML = ''; }, 1500);
+}
+
+/* ⑤ 쓰기: 설명만 보고 한 번 써 보기 */
+const INP = `<input type="text" id="tAns" class="ans" placeholder="여기에 써요" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" onkeyup="if(event.key==='Enter')chkType()">`;
+function renderType() {
+  const cur = S.q[0], it = cur.it;
+  if (cur.fix) {
+    setContent(`
+      <div class="card">
+        <div class="guide">✏️ 바른 철자를 보고 한 번 따라 써요</div>
+        ${cur.note || ''}
+        <div class="w-title" onclick="sayW()">${ckWord(it)}</div>
+        ${INP}
+        <div style="margin-top:10px;"><button class="btn" onclick="chkType()">확인</button></div>
+        <div id="fb" class="fb"></div>
+      </div>`);
+  } else {
+    setContent(`
+      <div class="card">
+        <div class="guide">🙈 설명을 보고 단어를 떠올려서 써요</div>
+        ${defBox(it)}
+        ${koBox(it)}
+        ${INP}
+        <div class="row2" style="margin:10px 0 0;">
+          <button class="hb" style="flex:1;" onclick="dontKnow()">🤔 모르겠어요</button>
+          <button class="btn" style="flex:2;" onclick="chkType()">확인</button>
+        </div>
+        <div id="fb" class="fb"></div>
+      </div>`);
+  }
+}
+function pushRedo(w) { if (S.redo.indexOf(w) < 0) S.redo.push(w); }
+function afterFix(cur) {
+  cur.fix = false; cur.note = '';
+  S.q.shift();
+  if (!cur.back) { cur.back = true; S.q.push(cur); }   // 조금 뒤에 딱 한 번만 다시
+  renderPlay();
+}
+function chkType() {
+  if (S.lock || !S.q.length) return;
+  const cur = S.q[0], w = cur.it.w, inp = $('tAns'), fb = $('fb');
+  const v = inp.value.trim().toLowerCase();
+  if (!v) return;
+  tick();
+  if (v === w) {
+    if (cur.fix) return afterFix(cur);
+    S.lock = true;
+    fb.style.color = '#059669'; fb.innerText = cur.missed ? '👍 이번엔 맞았어요!' : '🏆 완벽해요!';
+    markOk(w);
+    if (!cur.missed) S.first++;
+    spkWord(w);
+    S.q.shift();
+    timer = setTimeout(() => { S.lock = false; renderPlay(); }, 1000);
+  } else if (cur.fix) {
+    fb.style.color = '#DC2626'; fb.innerHTML = diffHtml(v, w) + '천천히 다시 보고 써 봐요.';
+    inp.value = '';
+  } else {
+    noteBad(w, v);
+    if (!cur.missed) { cur.missed = true; markMiss(w, 'sp'); pushRedo(w); }
+    cur.fix = true; cur.note = diffHtml(v, w);
+    spkWord(w); renderPlay();
+  }
+}
+function dontKnow() {
+  if (S.lock || !S.q.length) return;
+  const cur = S.q[0], w = cur.it.w;
+  tick();
+  if (!cur.missed) { cur.missed = true; markMiss(w, 'mn'); pushRedo(w); }
+  cur.fix = true; cur.note = '';
+  spkWord(w); renderPlay();
+}
+
+/* 끝 + 보상 */
+function renderDone() {
+  if (!S.logged) {
+    S.logged = true;
+    const dk = todayKey(), L = D.logs[dk] || (D.logs[dk] = { n: 0, m: 0 });
+    L.n += S.n0; L.m += Math.max(1, Math.round(S.act / 60000));
+    const ps = ['logs/' + dk];
+    if (S.key) { D.sets[S.key] = dk; ps.push('sets/' + S.key); }
+    sync.apply(null, ps);
+    S.prize = reward(S.key || 'star');
+  }
+  $('stg').innerHTML = STAGES.map(t => `<span class="ok">${t}</span>`).join('');
+  setBar(1);
+  const left = ballsLeft();
+  setContent(`
+    <div class="card">
+      <div class="egg">${S.prize ? `<img class="ball big" src="${BALL_IMG}" alt="몬스터볼">` : '⭐'}</div>
+      <div style="font-weight:900;font-size:1.15rem;margin:6px 0;">오늘의 단어 끝!${S.prize ? ' 몬스터볼을 받았어요' : ''}</div>
+      <div style="font-weight:800;color:#6B7280;">안 보고 한 번에 쓴 단어</div>
+      <div class="big">${S.first} / ${S.n0}</div>
+      <div class="sum">⭐ 다음에 다시 만날 단어 (${S.redo.length})<br>${S.redo.length ? chips(S.redo) : '없어요! 완벽해요 👍'}</div>
+      <div class="mark">
+        ${left ? `<button class="btn red" onclick="openCatch()">🔴 몬스터볼 던지러 가기 (${left}개)</button>` : ''}
+        <button class="btn gr" onclick="goHome()">🏠 오늘은 여기까지!</button>
+        <button class="btn lt" onclick="openStory()">📖 이번 주 이야기 읽기</button>
+      </div>
+    </div>`);
+}
+
+/* ===== 종이 시험 (실제 시험처럼: 설명만 보고 손으로 쓰기) ===== */
+function startPaper() {
+  const sc = curTest(); if (!sc) return;
+  if (timer) clearTimeout(timer);
+  const q = shuffle(testWords(sc).slice()).map(it => ({ it }));
+  P = { q, total: q.length, res: [] };
+  mode = 'paper'; show('play'); $('stg').style.display = 'none'; setSpd();
+  $('playTitle').innerText = `📝 종이 시험 (${sc.short})`;
+  prefetchAud(testWords(sc));
+  renderPaper();
+}
+function renderPaper() {
+  if (!P.q.length) return renderPaperEnd();
+  const cur = P.q[0], it = cur.it, n = P.total - P.q.length + 1;
+  setBar((n - 1) / P.total);
+  if (!cur.shown) {
+    setContent(`
+      <div class="card">
+        <div class="guide">문제 ${n} / ${P.total}</div>
+        ${defBox(it)}
+        <div class="paper">✏️ 종이에 단어를 써 보세요<br><span style="font-size:0.85rem;font-weight:700;">다 썼으면 아래 버튼을 눌러요</span></div>
+        <button class="btn" onclick="paperShow()">정답 확인하기</button>
+      </div>`);
+  } else {
+    setContent(`
+      <div class="card">
+        <div class="guide">문제 ${n} / ${P.total}</div>
+        ${defBox(it)}
+        <div class="w-title" onclick="sayW()">${ckWord(it)}</div>
+        <div class="phon">내가 쓴 것과 글자 하나하나 비교해요</div>
+        <div class="mark">
+          <button class="btn gr" onclick="paperMark('ok')">⭕ 맞았어요</button>
+          <button class="btn" style="background:#F59E0B;color:#111827;" onclick="paperMark('sp')">✏️ 철자가 틀렸어요</button>
+          <button class="btn g" onclick="paperMark('mn')">❓ 단어가 생각 안 났어요</button>
+        </div>
+      </div>`);
+  }
+}
+function paperShow() { if (!P.q.length) return; P.q[0].shown = true; spkWord(P.q[0].it.w); renderPaper(); }
+function paperMark(r) {
+  if (!P.q.length) return;
+  const w = P.q[0].it.w;
+  P.res.push({ w, r });
+  if (r === 'ok') markOk(w); else markMiss(w, r);
+  P.q.shift(); renderPaper();
+}
+function renderPaperEnd() {
+  setBar(1);
+  const sp = P.res.filter(x => x.r === 'sp').map(x => x.w), mn = P.res.filter(x => x.r === 'mn').map(x => x.w);
+  setContent(`
+    <div class="card">
+      <div style="font-weight:800;">📝 시험 결과</div>
+      <div class="big">${P.total - sp.length - mn.length} / ${P.total}</div>
+      <div class="sum">✏️ 철자가 틀린 단어 (${sp.length})<br>${sp.length ? chips(sp) : '없어요 👍'}</div>
+      <div class="sum">❓ 생각 안 난 단어 (${mn.length})<br>${mn.length ? chips(mn) : '없어요 👍'}</div>
+      <div class="mark">
+        ${sp.length || mn.length ? `<button class="btn" onclick="drillMissed()">⭐ 틀린 단어 다시 만나기 ▶</button>` : ''}
+        <button class="btn g" onclick="startPaper()">🔁 다시 시험 보기</button>
+        <button class="btn lt" onclick="goHome()">🏠 홈으로</button>
+      </div>
+    </div>`);
+}
+function drillMissed() {
+  const list = P.res.filter(x => x.r !== 'ok').map(x => byW[x.w]).filter(Boolean).slice(0, 5);
+  if (list.length) startSession(list, '⭐ 시험에서 틀린 단어', null);
+}
+
+/* ===== 이번 주 이야기 ===== */
+function parseStory(txt) {
+  const parts = [], re = /\[([a-z]+)(?:\|([^\]]+))?\]/g;
+  let last = 0, m;
+  while ((m = re.exec(txt))) {
+    if (m.index > last) parts.push({ t: txt.slice(last, m.index) });
+    parts.push({ w: m[1], f: m[2] || m[1] });
+    last = re.lastIndex;
+  }
+  if (last < txt.length) parts.push({ t: txt.slice(last) });
+  return parts;
+}
+function openStory(wk) {
+  if (timer) clearTimeout(timer); stopSnd();
+  const sc = curTest();
+  ST = { wk: wk || (sc ? sc.w2 : 'Week 5'), m: 'read' };
+  ST.parts = parseStory(STORIES[ST.wk] || '');
+  mode = 'story'; show('story');
+  prefetchAud((db[ST.wk] || []));
+  renderStory();
+}
+function storyBlank() {
+  ST.m = 'blank'; ST.cur = 0; ST.miss = {}; ST.used = {}; ST.no = '';
+  ST.order = []; ST.parts.forEach((p, i) => { if (p.w) ST.order.push(i); });
+  ST.bank = shuffle(ST.order.map(i => ST.parts[i].w));
+  renderStory();
+}
+function pickBank(w) {
+  if (ST.m !== 'blank' || ST.used[w]) return;
+  const target = ST.parts[ST.order[ST.cur]].w;
+  if (w === target) {
+    ST.used[w] = 1; ST.no = ''; ST.cur++;
+    spkWord(w);
+    if (ST.cur >= ST.order.length) { ST.m = 'done'; ST.prize = reward('story_' + ST.wk); }
+  } else { ST.miss[ST.cur] = 1; ST.no = w; }
+  renderStory();
+}
+function tipWord(w) {
+  const it = byW[w]; if (!it) return;
+  const k = koParts(it);
+  $('tip').innerHTML = `<div style="font-size:1.4rem;font-weight:900;">${ckWord(it)} <button class="m-spk" onclick="spkWord('${w}')">🔊</button></div>
+    <div style="margin:6px 0;font-weight:600;">${it.def}</div><div style="color:#065F46;font-weight:800;">${k.ex}</div>`;
+  spkWord(w);
+}
+function storyListen() { spk(ST.parts.map(p => p.t || p.f).join('')); }
+function renderStory() {
+  const sc = curTest(), wks = sc ? [sc.w1, sc.w2] : [ST.wk];
+  if (wks.indexOf(ST.wk) < 0) wks.push(ST.wk);
+  const tabs = wks.map(k => `<button class="${k === ST.wk ? 'on' : ''}" onclick="openStory('${k}')">${k} 이야기</button>`).join('');
+  let body = '';
+  if (ST.m === 'read') {
+    const txt = ST.parts.map(p => p.t ? esc(p.t) : `<span class="sw" onclick="tipWord('${p.w}')">${p.f}</span>`).join('');
+    body = `<div class="story">${txt}</div>
+      <div class="tip" id="tip"><span style="color:#6B7280;font-weight:700;">💡 노란 단어를 누르면 뜻과 소리가 나와요</span></div>
+      <div class="mark">
+        <button class="btn" onclick="storyBlank()">🧩 빈칸 채우기 도전 ▶</button>
+        <button class="btn lt" onclick="storyListen()">🔊 이야기 듣기</button>
+      </div>`;
+  } else {
+    const pos = {}; ST.order.forEach((pi, n) => { pos[pi] = n; });
+    const txt = ST.parts.map((p, i) => {
+      if (p.t) return esc(p.t);
+      const n = pos[i];
+      if (n < ST.cur) return `<span class="sb fill">${p.f}</span>`;
+      return `<span class="sb ${n === ST.cur ? 'cur' : ''}">${n === ST.cur ? '?' : '&nbsp;'}</span>`;
+    }).join('');
+    if (ST.m === 'blank') {
+      const bank = ST.bank.map(w => `<button class="${ST.used[w] ? 'used' : (ST.no === w ? 'no' : '')}" onclick="pickBank('${w}')">${w}</button>`).join('');
+      body = `<div class="story">${txt}</div>
+        <div class="guide" style="text-align:center;">주황색 칸에 들어갈 단어를 골라요 (${ST.cur + 1}/${ST.order.length})</div>
+        <div class="bank">${bank}</div>
+        <button class="btn lt" onclick="openStory('${ST.wk}')">📖 이야기 다시 읽기</button>`;
+    } else {
+      const first = ST.order.length - Object.keys(ST.miss).length, left = ballsLeft();
+      body = `<div class="story">${txt}</div>
+        <div class="card">
+          <div class="egg">${ST.prize ? `<img class="ball big" src="${BALL_IMG}" alt="몬스터볼">` : '🎉'}</div>
+          <div style="font-weight:900;font-size:1.1rem;">이야기 완성!${ST.prize ? ' 몬스터볼을 받았어요' : ''}</div>
+          <div class="big">${first} / ${ST.order.length}</div>
+          <div class="mark">
+            ${left ? `<button class="btn red" onclick="openCatch()">🔴 몬스터볼 던지러 가기 (${left}개)</button>` : ''}
+            <button class="btn gr" onclick="goHome()">🏠 홈으로</button>
+            <button class="btn lt" onclick="storyBlank()">🔁 한 번 더</button>
+          </div>
+        </div>`;
+    }
+  }
+  $('story').innerHTML = `
+    <div class="top"><button class="back" onclick="goHome()">◀ 홈</button><div class="ttl">📖 이번 주 이야기</div></div>
+    <div class="wk-tabs">${tabs}</div>
+    ${body}`;
+}
+
+/* ===== 부모용 보기 ===== */
+function wState(it) {
+  const x = D.stats[it.w];
+  if (isStar(it)) return { o: 0, t: '⭐ 헷갈림' };
+  if (!x || (!x.s && !x.n)) return { o: 1, t: '⬜ 아직' };
+  if (x.s >= 2) return { o: 4, t: '✅ 확실' };
+  if (x.s === 1) return { o: 3, t: '🙂 한 번 맞음' };
+  return { o: 2, t: '👀 만나봄' };
+}
+let schedOpen = false;
+function openParent() { if (timer) clearTimeout(timer); stopSnd(); mode = 'parent'; show('parent'); renderParent(); }
+function renderParent() {
+  const sc = curTest(); if (!sc) return;
+  const list = testWords(sc).map(it => ({ it, st: wState(it) })).sort((a, b) => a.st.o - b.st.o);
+  const cnt = o => list.filter(x => o.indexOf(x.st.o) >= 0).length;
+  const days = Object.keys(D.logs).sort().reverse().slice(0, 7).map(k => `${md(k)} · ${D.logs[k].n}단어 · 약 ${D.logs[k].m}분`);
+  const gifts = Object.keys(D.got).filter(k => /^gift_/.test(k)).sort().reverse().slice(0, 5).map(k => `${md(k.slice(5, 15))} ${D.got[k]}개`);
+  const rows = list.map(x => {
+    const s = D.stats[x.it.w] || {};
+    return `<tr><td class="w">${ckWord(x.it)}</td><td>${weekOf[x.it.w].replace('Week ', 'W')}</td><td>${x.st.t}</td><td style="text-align:center;">${s.sp || ''}</td><td style="text-align:center;">${s.mn || ''}</td></tr>`;
+  }).join('');
+  $('parent').innerHTML = `
+    <div class="top"><button class="back" onclick="goHome()">◀ 홈</button><div class="ttl">👨‍👩‍👧 부모용 보기 · ${md(sc.k)} 시험 (${sc.short})</div></div>
+    <div class="sum">⭐ 헷갈림 <b>${cnt([0])}</b> · ⬜ 아직 <b>${cnt([1,2])}</b> · 🙂 한 번 맞음 <b>${cnt([3])}</b> · ✅ 확실 <b>${cnt([4])}</b></div>
+    <div class="sum">📅 최근 공부 기록<br>${days.length ? days.join('<br>') : '아직 기록이 없어요.'}</div>
+    <table class="pt"><tr><th>단어</th><th>주차</th><th>상태</th><th>철자✗</th><th>뜻✗</th></tr>${rows}</table>
+    <div style="font-size:0.8rem;color:#6B7280;line-height:1.6;">
+      🟡 노란 글자 = 아이가 틀렸던 글자 자리 · 철자✗ = 단어는 떠올렸지만 철자가 틀린 횟수 · 뜻✗ = 설명을 보고 단어를 못 떠올린 횟수<br>
+      ✅ 확실 = 두 번 연속으로 안 보고 맞힘 (⑤ 쓰기와 종이 시험 기준)
+    </div>
+    <div class="sum">🔴 포켓몬 ${Object.keys(D.dex).length}마리 · 남은 몬스터볼 ${ballsLeft()}개
+      <div style="margin-top:6px;"><button class="mini" onclick="giftBall()">🎁 몬스터볼 선물하기</button></div>
+      <div class="small">학원 시험을 잘 봤을 때처럼, 부모님이 따로 몬스터볼을 줄 수 있어요.${gifts.length ? `<br>최근 선물: ${gifts.join(' · ')}` : ''}</div>
+    </div>
+    <details class="sum" ${schedOpen ? 'open' : ''} ontoggle="schedOpen=this.open"><summary>📅 시험 일정 · 휴강 처리</summary>${schedRows()}</details>
+    <div class="sum">${cloudBox()}</div>`;
+}
+function schedRows() {
+  const map = getSched(), cur = curTest(), t = today0();
+  return Object.keys(map).sort().map(k => {
+    const sc = map[k], sk = sc.type === 'skip';
+    return `<div class="srow ${keyDate(k) < t ? 'past' : ''} ${cur && cur.k === k ? 'now' : ''}">
+      <span class="sd">${md(k)}(월)</span><span class="sv">${sk ? '🏖️ 휴강' : esc(sc.short)}</span>
+      <button class="mini ${sk ? '' : 'off'}" onclick="togSkip('${k}')">${sk ? '수업으로 되돌리기' : '휴강으로 바꾸기'}</button></div>`;
+  }).join('') + '<div class="small">휴강으로 바꾸면 그 뒤 시험 범위가 한 주씩 밀려요. 노란 줄이 지금 준비하는 시험이에요.</div>';
+}
+function togSkip(k) {
+  if (D.skips[k]) delete D.skips[k]; else D.skips[k] = 1;
+  tOff = 0; sync('skips/' + k); renderParent();
+}
+function giftBall() {
+  if (typeof PARENT_PIN === 'string' && PARENT_PIN) {
+    const p = prompt('부모님 비밀번호를 넣어 주세요');
+    if (p == null) return;
+    if (p.trim() !== PARENT_PIN) { alert('비밀번호가 달라요.'); return; }
+  }
+  const v = prompt('몬스터볼을 몇 개 줄까요? (1~10)', '1');
+  if (v == null) return;
+  const n = Math.max(0, Math.min(10, parseInt(v, 10) || 0));
+  if (!n) return;
+  const k = 'gift_' + todayKey() + '_' + Date.now().toString(36);
+  D.got[k] = n; sync('got/' + k);
+  renderParent();
+}
+function cloudBox() {
+  if (!FB_ON) return `☁️ 저장 위치<div class="small cloudtxt">${esc(cloudText())}</div><div class="small">파일 맨 위 설정에 Firebase 정보를 넣으면 두 패드와 부모님 폰이 같은 기록을 봐요.</div>`;
+  return `☁️ 저장 위치 · 가족 코드 <b>${esc(FAM)}</b><div class="small cloudtxt">${esc(cloudText())}</div>
+    <div style="margin-top:6px;"><button class="mini" onclick="copyLink()">🔗 다른 패드·폰에서 열 주소 복사</button></div>
+    <div class="small" id="cpMsg">${esc(famLink())}</div>`;
+}
+function copyLink() {
+  const u = famLink();
+  const done = ok => { const m = $('cpMsg'); if (m) m.innerHTML = (ok ? '✅ 복사했어요! 다른 기기에서 이 주소를 열어 주세요.' : '아래 주소를 길게 눌러 복사해 주세요.') + '<br><b>' + esc(u) + '</b>'; };
+  try { navigator.clipboard.writeText(u).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+}
+
+/* ===== 포켓몬 모으기: 몬스터볼을 던져서 잡아요 =====
+   그림과 이름은 PokeAPI(pokeapi.co)에서 그때그때 불러와요. 집에서 쓰는 개인 학습용이에요. */
+const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';
+const BALL_IMG = SPR + 'items/poke-ball.png';
+const PAPI = 'https://pokeapi.co/api/v2/pokemon-species/';
+const REGIONS = [
+  { n: '관동', a: 1, b: 151 }, { n: '성도', a: 152, b: 251 }, { n: '호연', a: 252, b: 386 },
+  { n: '신오', a: 387, b: 493 }, { n: '하나', a: 494, b: 649 }, { n: '칼로스', a: 650, b: 721 },
+  { n: '알로라', a: 722, b: 809 }, { n: '가라르', a: 810, b: 905 }, { n: '팔데아', a: 906, b: 1025 }
+];
+const RARE = {};   // 전설·환상 포켓몬은 덜 나와요
+'144-146,150-151,243-245,249-251,377-386,480-494,638-649,716-721,772-773,785-792,800-802,807-809,888-898,905,1001-1004,1007-1008,1014-1017,1024-1025'
+  .split(',').forEach(r => { const ab = r.split('-').map(Number); for (let i = ab[0]; i <= (ab[1] || ab[0]); i++) RARE[i] = 1; });
+const SHINY = 1 / 20;   // 색이 다른 포켓몬이 나올 확률
+let dexReg = null, filling = false;
+const spBusy = {};
+
+function ballsGot() { let n = 0; Object.keys(D.got).forEach(k => { n += Math.max(0, +D.got[k] || 0); }); return n; }
+function ballsLeft() { return Math.max(0, ballsGot() - Object.keys(D.dex).length); }
+function reward(gk) {   // 끝낸 것마다 하루 한 번 몬스터볼 1개
+  const k = safeKey(gk + '_' + todayKey());
+  if (D.got[k]) return false;
+  D.got[k] = 1; sync('got/' + k);
+  return true;
+}
+function curReg() { const r = +load('vq_reg', 0); return r >= 0 && r < REGIONS.length ? r : 0; }
+function setReg(i) { save('vq_reg', i); if (mode === 'catch' && C && C.phase === 'ready') renderCatch(); }
+function regOf(id) { const i = REGIONS.findIndex(r => id >= r.a && id <= r.b); return i < 0 ? 0 : i; }
+function regAll(r) { return r.b - r.a + 1; }
+function regCount(r) { let c = 0; for (let i = r.a; i <= r.b; i++) if (D.dex['p' + i]) c++; return c; }
+function no3(id) { return 'No.' + String(id).padStart(3, '0'); }
+function monName(id) { const e = D.dex['p' + id]; return (e && e.n) || no3(id); }
+function sprUrl(id, sh) { return SPR + 'pokemon/' + (sh ? 'shiny/' : '') + id + '.png'; }
+function artUrl(id, sh) { return SPR + 'pokemon/other/official-artwork/' + (sh ? 'shiny/' : '') + id + '.png'; }
+function monImg(id, sh, big, cls) {   // 그림을 못 받으면 다른 그림으로 한 번 더 시도
+  const a = big ? artUrl(id, sh) : sprUrl(id, sh), b = big ? (sh ? artUrl(id, 0) : '') : artUrl(id, sh);
+  return `<img class="${cls || ''}" src="${a}"${b ? ` data-alt="${b}"` : ''} onerror="imgErr(this)" alt=""${big ? '' : ' loading="lazy"'}>`;
+}
+function imgErr(el) {
+  const b = el.getAttribute('data-alt');
+  if (b) { el.removeAttribute('data-alt'); el.src = b; }
+  else { el.onerror = null; el.style.visibility = 'hidden'; }
+}
+function recentMons(n) {
+  return Object.keys(D.dex).map(k => ({ id: +k.slice(1), e: D.dex[k] }))
+    .sort((a, b) => ((b.e.t || 0) - (a.e.t || 0)) || String(b.e.d || '').localeCompare(String(a.e.d || '')))
+    .slice(0, n).map(x => monImg(x.id, x.e.s, false, '')).join('');
+}
+function species(id) {
+  if (spBusy[id]) return spBusy[id];
+  const p = fetch(PAPI + id + '/').then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(j => {
+    const nm = l => ((j.names || []).find(x => x.language && x.language.name === l) || {}).name || '';
+    const g = ((j.genera || []).find(x => x.language && x.language.name === 'ko') || {}).genus || '';
+    return { n: nm('ko') || nm('en'), e: nm('en'), g, L: j.is_mythical ? 2 : (j.is_legendary ? 1 : 0) };
+  });
+  spBusy[id] = p;
+  p.catch(() => { delete spBusy[id]; });
+  return p;
+}
+function fillInfo(id) {   // 이름·분류를 받아서 도감에 같이 저장
+  const e = D.dex['p' + id];
+  if (!e) return Promise.resolve(null);
+  if (e.n) return Promise.resolve(e);
+  return species(id).then(info => {
+    const x = D.dex['p' + id];
+    if (!x) return null;
+    if (info.n) x.n = info.n;
+    if (info.e) x.e = info.e;
+    if (info.g) x.g = info.g;
+    if (info.L) x.L = info.L;
+    sync('dex/p' + id);
+    return x;
+  });
+}
+function fillMissing() {   // 인터넷이 끊겨서 이름을 못 받은 포켓몬 채우기
+  if (filling) return;
+  const ids = Object.keys(D.dex).filter(k => !D.dex[k].n).map(k => +k.slice(1)).slice(0, 15);
+  if (!ids.length) return;
+  filling = true;
+  let i = 0, ok = 0;
+  (function next() {
+    if (i >= ids.length) { filling = false; if (ok) refresh(); return; }
+    fillInfo(ids[i++]).then(x => { if (x) ok++; }, () => {}).then(() => setTimeout(next, 120));
+  })();
+}
+function pickMon(r) {
+  const pool = []; let tot = 0;
+  for (let i = r.a; i <= r.b; i++) if (!D.dex['p' + i]) { const w = RARE[i] ? 0.3 : 1; pool.push([i, w]); tot += w; }
+  if (!pool.length) return 0;
+  let x = Math.random() * tot;
+  for (const p of pool) { x -= p[1]; if (x < 0) return p[0]; }
+  return pool[pool.length - 1][0];
+}
+function regChips(sel, fn) {
+  return `<div class="rgs">${REGIONS.map((g, i) => {
+    const c = regCount(g), all = regAll(g);
+    return `<button class="rg ${i === sel ? 'on' : ''} ${c >= all ? 'full' : ''}" onclick="${fn}(${i})">${g.n}<small>${c >= all ? '👑 ' : ''}${c}/${all}</small></button>`;
+  }).join('')}</div>`;
+}
+function monCard(id, big) {
+  const e = D.dex['p' + id] || {}, tag = e.L === 2 ? '🌟 환상의 포켓몬!' : (e.L === 1 ? '🌟 전설의 포켓몬!' : '');
+  return `
+    <div class="mon ${e.s ? 'shiny' : ''}">${monImg(id, e.s, true, big ? 'art pop' : 'art')}</div>
+    ${e.s ? '<div class="shinytag">✨ 색이 다른 포켓몬! ✨</div>' : ''}${tag ? `<div class="legtag">${tag}</div>` : ''}
+    <div class="mname">${esc(monName(id))}</div>
+    <div class="mno">${no3(id)}${e.g ? ' · ' + esc(e.g) : ''} · ${REGIONS[regOf(id)].n} 지방</div>
+    ${e.e ? `<button class="eng" onclick="sayMon(${id})">🔊 영어 이름 <b>${esc(e.e)}</b></button>` : ''}`;
+}
+function sayMon(id) { const e = D.dex['p' + id]; if (e && e.e) spk(e.e); }
+
+function openCatch() {
+  if (timer) clearTimeout(timer); stopSnd();
+  save('vq_mignote', 0);
+  C = { phase: 'ready' };
+  mode = 'catch'; show('catchV');
+  renderCatch();
+}
+function renderCatch() {
+  const left = ballsLeft();
+  let body;
+  if (C.phase === 'show') {
+    body = `<div class="catchmsg">잡았다!</div>${monCard(C.id, true)}
+      <div class="mark">
+        ${left ? `<button class="btn red" onclick="againBall()">🔴 한 번 더 던지기 (${left}개 남음)</button>` : ''}
+        <button class="btn lt" onclick="openDex(${regOf(C.id)})">📘 도감 보기</button>
+        <button class="btn gr" onclick="goHome()">🏠 홈으로</button>
+      </div>`;
+  } else {
+    const r = REGIONS[curReg()], full = regCount(r) >= regAll(r), shake = C.phase === 'shake';
+    let act = '';
+    if (!shake) {
+      if (!left) act = '<div class="sum" style="text-align:center;">오늘의 5단어나 이야기를 끝내면 몬스터볼을 받아요 🎒</div>';
+      else if (full) act = `<div class="sum" style="text-align:center;">👑 ${r.n} 포켓몬을 다 모았어요! 다른 지방을 골라 봐요.</div>`;
+      else act = '<button class="btn red" onclick="throwBall()">🔴 몬스터볼 던지기!</button>';
+    }
+    body = `
+      <div class="ballzone"><img class="ball ${shake ? 'shake' : 'bob'}" src="${BALL_IMG}" alt="몬스터볼"></div>
+      <div class="guide">${shake ? '흔들흔들… 잡힐까?' : (left ? `${r.n} 지방으로 던져 볼까요?` : '몬스터볼이 없어요')}</div>
+      ${act}`;
+  }
+  $('catchV').innerHTML = `
+    <div class="top"><button class="back" onclick="goHome()">◀ 홈</button><div class="ttl">🔴 몬스터볼 ${left}개</div><button class="spd" onclick="openDex()">📘 도감</button></div>
+    ${C.phase === 'ready' ? `<div class="guide" style="text-align:left;margin:0 2px 6px;">🗺️ 어느 지방으로 갈까요?</div>${regChips(curReg(), 'setReg')}` : ''}
+    <div class="card catch">${body}</div>`;
+}
+function throwBall() {
+  if (!C || C.phase !== 'ready' || ballsLeft() < 1) return;
+  const r = REGIONS[curReg()], id = pickMon(r);
+  if (!id) return renderCatch();
+  const sh = Math.random() < SHINY ? 1 : 0, e = { d: todayKey(), t: Date.now() };
+  if (sh) e.s = 1;
+  D.dex['p' + id] = e; sync('dex/p' + id);   // 던지는 순간 저장해요 (중간에 꺼도 안 사라지게)
+  C = { phase: 'shake', id };
+  renderCatch();
+  const pre = new Image(); pre.src = artUrl(id, sh);
+  const info = fillInfo(id).catch(() => null);
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
+  Promise.all([wait(1900), Promise.race([info, wait(3500)])]).then(() => {
+    if (mode !== 'catch' || !C || C.id !== id) return;
+    C.phase = 'show'; renderCatch();
+    const x = D.dex['p' + id];
+    if (x && x.e) timer = setTimeout(() => sayMon(id), 700);
+  });
+  info.then(x => { if (x && mode === 'catch' && C && C.id === id && C.phase === 'show') renderCatch(); });
+}
+function againBall() { if (timer) clearTimeout(timer); C = { phase: 'ready' }; renderCatch(); }
+
+function openDex(ri) {
+  if (timer) clearTimeout(timer); stopSnd();
+  if (ri != null) dexReg = ri; else if (dexReg == null) dexReg = curReg();
+  mode = 'dex'; show('dexV');
+  renderDex(); fillMissing();
+}
+function setDexReg(i) { dexReg = i; renderDex(); }
+function renderDex() {
+  const r = REGIONS[dexReg], all = regAll(r), c = regCount(r), total = Object.keys(D.dex).length, left = ballsLeft();
+  const ids = []; for (let i = r.a; i <= r.b; i++) if (D.dex['p' + i]) ids.push(i);
+  const grid = ids.map(i => {
+    const e = D.dex['p' + i];
+    return `<button class="dx ${e.s ? 'sh' : ''}" onclick="showMon(${i})">${monImg(i, e.s, false, '')}<span>${e.s ? '✨' : ''}${esc(monName(i))}</span><small>${no3(i)}</small></button>`;
+  }).join('');
+  $('dexV').innerHTML = `
+    <div class="top"><button class="back" onclick="goHome()">◀ 홈</button><div class="ttl">📘 포켓몬 도감 · 모두 ${total}마리</div>${left ? `<button class="spd red" onclick="openCatch()">🔴 ${left}개 던지기</button>` : ''}</div>
+    ${regChips(dexReg, 'setDexReg')}
+    <div class="dexhead"><b>${r.n} 지방</b> ${c} / ${all}${c >= all ? ' 👑' : ''}<div class="p-wrap"><div class="p-bar" style="width:${Math.round(c / all * 100)}%;"></div></div></div>
+    ${ids.length ? `<div class="dexgrid">${grid}</div>` : `<div class="sum" style="text-align:center;">아직 ${r.n} 지방 포켓몬이 없어요.<br>몬스터볼을 던질 때 <b>${r.n}</b>을 골라 보세요!</div>`}`;
+}
+function showMon(id) {
+  const e = D.dex['p' + id]; if (!e) return;
+  $('popBox').innerHTML = `${monCard(id, false)}
+    <div class="small" style="margin:6px 0 12px;">${e.d ? md(e.d) + '에 잡았어요' : ''}</div>
+    <button class="btn lt" onclick="$('pop').style.display='none'">닫기</button>`;
+  $('pop').style.display = 'flex';
+  if (!e.n) fillInfo(id).then(x => { if (x && $('pop').style.display === 'flex') showMon(id); }, () => {});
+}
+
+boot();
+</script>
+</body>
+</html>
